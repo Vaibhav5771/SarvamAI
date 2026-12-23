@@ -17,3 +17,7 @@ TTS_ENGINE = os.environ.get("TTS_ENGINE", "device")
 STT_ENGINE = os.environ.get("STT_ENGINE", "device")
 
 WEB_ORIGIN = os.environ.get("WEB_ORIGIN", "http://localhost:3000")
+
+# Off in tests (see tests/conftest.py) — seeding hits the real Gutenberg
+# network on an empty books table, which a test suite shouldn't depend on.
+SEED_ON_BOOT = os.environ.get("SEED_ON_BOOT", "true").lower() == "true"

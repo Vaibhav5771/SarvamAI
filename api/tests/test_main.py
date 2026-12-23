@@ -1,8 +1,10 @@
 import os
 
+import pytest
 from fastapi.testclient import TestClient
 
 from auth import get_current_user_id
+from books_repo import insert_book
 from cost import log_usage
 from db import get_connection
 from main import app
@@ -53,30 +55,55 @@ def test_protected_route_without_auth_returns_401():
 
 
 def test_stub_routes_match_contract_shape():
+    conn = get_connection(os.environ["DATABASE_PATH"])
+    book_id = insert_book(conn, title="Test Book", source="gutenberg", pages=["p1", "p2", "p3"])
+    conn.close()
+
     with TestClient(app) as client:
-        assert client.post("/books/import", json={"gutenberg_id": "2680"}).json()["book_id"]
+        shelf = client.get("/books").json()
+        assert any(b["book_id"] == book_id and b["title"] == "Test Book" for b in shelf)
 
         upload = client.post(
             "/books/upload", files={"file": ("test.txt", b"hello", "text/plain")}
         ).json()
         assert {"book_id", "job_id"} <= set(upload)
 
-        assert set(client.get("/books/1/status").json()) == {"state", "pages_done"}
+        assert client.get(f"/books/{book_id}/status").json() == {"state": "ready", "pages_done": 3}
 
-        pages = client.get("/books/1/pages", params={"from": 1, "to": 1}).json()
-        assert pages and {"page_no", "source_page", "text"} <= set(pages[0])
+        pages = client.get(f"/books/{book_id}/pages", params={"from": 1, "to": 2}).json()
+        assert [p["page_no"] for p in pages] == [1, 2]
+        assert {"page_no", "source_page", "text"} <= set(pages[0])
+
+        assert client.get("/books/999/status").status_code == 404
+        assert client.get("/books/999/pages").status_code == 404
 
         ask = client.post(
-            "/books/1/ask", json={"text": "hi", "lang": "hi-IN", "at_page": 1}
+            f"/books/{book_id}/ask", json={"text": "hi", "lang": "hi-IN", "at_page": 1}
         ).json()
         assert {"turn_id", "grounding", "answer", "citations", "turn_back", "audio_url"} <= set(ask)
 
-        reply = client.post("/books/1/reply", json={"text": "hi", "turn_id": 1}).json()
+        reply = client.post(f"/books/{book_id}/reply", json={"text": "hi", "turn_id": 1}).json()
         assert {"score", "verdict_text", "memory_delta", "due_at"} <= set(reply)
 
-        assert client.get("/books/1/memory").json()
-        assert client.get("/books/1/history").json()
-        assert client.get("/books/1/due").json()
+        assert client.get(f"/books/{book_id}/memory").json()
+        assert client.get(f"/books/{book_id}/history").json()
+        assert client.get(f"/books/{book_id}/due").json()
+
+
+@pytest.mark.network
+def test_real_gutenberg_import_round_trip():
+    with TestClient(app) as client:
+        resp = client.post("/books/import", json={"gutenberg_id": 2680})
+        assert resp.status_code == 200
+        book_id = resp.json()["book_id"]
+
+        status = client.get(f"/books/{book_id}/status").json()
+        assert status["state"] == "ready"
+        assert status["pages_done"] > 200  # Meditations is ~278 pages at ~1,500 chars/page
+
+        first_page = client.get(f"/books/{book_id}/pages", params={"from": 1, "to": 1}).json()[0]
+        assert "licence" not in first_page["text"].lower()
+        assert "license" not in first_page["text"].lower()
 
 
 def test_one_fake_call_appears_in_usage_log():

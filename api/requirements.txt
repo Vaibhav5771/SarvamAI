@@ -4,7 +4,7 @@ sarvamai>=0.1.43
 clerk-backend-api==7.3.0
 python-dotenv==1.2.4
 python-multipart==0.0.37
+httpx==0.29.0
 
 # dev / test
 pytest==9.2.0
-httpx==0.29.0

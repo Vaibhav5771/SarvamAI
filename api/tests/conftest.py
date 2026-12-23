@@ -15,3 +15,4 @@ _TEST_DB.unlink(missing_ok=True)
 os.environ["DATABASE_PATH"] = str(_TEST_DB)
 os.environ.setdefault("WEB_ORIGIN", "http://localhost:3000")
 os.environ.setdefault("CLERK_SECRET_KEY", "sk_test_fixture")
+os.environ["SEED_ON_BOOT"] = "false"

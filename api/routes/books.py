@@ -1,14 +1,32 @@
-from fastapi import APIRouter, Depends, Query, UploadFile
+import sqlite3
+
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 
 from auth import get_current_user_id
+from books_repo import get_book, get_pages, list_books
+from deps import get_db
+from seed import import_gutenberg_book
 
 router = APIRouter(prefix="/books", tags=["books"], dependencies=[Depends(get_current_user_id)])
 
 
+@router.get("")
+def books_shelf(db: sqlite3.Connection = Depends(get_db)):
+    """Not in the frozen contract — P3's shelf needs a listing route the
+    contract never specified. Added as the smallest fix for that gap."""
+    return [
+        {"book_id": b["id"], "title": b["title"], "source": b["source"], "n_pages": b["n_pages"]}
+        for b in list_books(db)
+    ]
+
+
 @router.post("/import")
-def import_book(body: dict):
-    """{gutenberg_id} -> {book_id}. Stub: P3 wires real Gutenberg ingest."""
-    return {"book_id": 1}
+def import_book(body: dict, db: sqlite3.Connection = Depends(get_db)):
+    """{gutenberg_id} -> {book_id}. Synchronous: Gutenberg plain-text fetches
+    are fast enough that a job/polling pattern (like P10's Doc AI) is overkill."""
+    gutenberg_id = body["gutenberg_id"]
+    book_id = import_gutenberg_book(db, gutenberg_id, title=f"Gutenberg #{gutenberg_id}")
+    return {"book_id": book_id}
 
 
 @router.post("/upload")
@@ -18,12 +36,20 @@ async def upload_book(file: UploadFile):
 
 
 @router.get("/{book_id}/status")
-def book_status(book_id: int):
-    return {"state": "ready", "pages_done": 278}
+def book_status(book_id: int, db: sqlite3.Connection = Depends(get_db)):
+    book = get_book(db, book_id)
+    if book is None:
+        raise HTTPException(status_code=404, detail="book not found")
+    return {"state": "ready", "pages_done": book["n_pages"]}
 
 
 @router.get("/{book_id}/pages")
-def book_pages(book_id: int, from_: int = Query(1, alias="from"), to: int = 1):
-    return [
-        {"page_no": 1, "source_page": "1", "text": "(fixture page text)"},
-    ]
+def book_pages(
+    book_id: int,
+    from_: int = Query(1, alias="from"),
+    to: int = Query(50),
+    db: sqlite3.Connection = Depends(get_db),
+):
+    if get_book(db, book_id) is None:
+        raise HTTPException(status_code=404, detail="book not found")
+    return get_pages(db, book_id, from_, to)

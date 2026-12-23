@@ -6,11 +6,15 @@ from fastapi.middleware.cors import CORSMiddleware
 import config
 from db import init_db
 from routes import ask, books, history, reply
+from seed import seed_if_empty
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    init_db(config.DATABASE_PATH).close()  # ensure schema exists; no shared connection
+    conn = init_db(config.DATABASE_PATH)
+    if config.SEED_ON_BOOT:
+        seed_if_empty(conn)
+    conn.close()
     yield
 
 
