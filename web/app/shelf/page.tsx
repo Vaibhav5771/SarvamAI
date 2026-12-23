@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -66,16 +67,18 @@ export default function ShelfPage() {
       {books && (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
           {books.map((book) => (
-            <Card key={book.book_id}>
-              <CardHeader>
-                <CardTitle>{book.title}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">
-                  {book.n_pages} pages
-                </p>
-              </CardContent>
-            </Card>
+            <Link href={`/read/${book.book_id}`} key={book.book_id}>
+              <Card className="transition-colors hover:bg-accent">
+                <CardHeader>
+                  <CardTitle>{book.title}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">
+                    {book.n_pages} pages
+                  </p>
+                </CardContent>
+              </Card>
+            </Link>
           ))}
         </div>
       )}
