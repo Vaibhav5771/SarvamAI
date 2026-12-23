@@ -1,6 +1,8 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-router = APIRouter(prefix="/books", tags=["reply"])
+from auth import get_current_user_id
+
+router = APIRouter(prefix="/books", tags=["reply"], dependencies=[Depends(get_current_user_id)])
 
 
 @router.post("/{book_id}/reply")

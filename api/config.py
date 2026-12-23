@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 SARVAM_API_KEY = os.environ.get("SARVAM_API_KEY", "")
+CLERK_SECRET_KEY = os.environ.get("CLERK_SECRET_KEY", "")
 DATABASE_PATH = os.environ.get("DATABASE_PATH", str(Path(__file__).resolve().parent / "data" / "app.db"))
 
 # "sarvam" | "device" — device (browser speechSynthesis / no-op STT) is the

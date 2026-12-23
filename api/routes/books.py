@@ -1,6 +1,8 @@
-from fastapi import APIRouter, Query, UploadFile
+from fastapi import APIRouter, Depends, Query, UploadFile
 
-router = APIRouter(prefix="/books", tags=["books"])
+from auth import get_current_user_id
+
+router = APIRouter(prefix="/books", tags=["books"], dependencies=[Depends(get_current_user_id)])
 
 
 @router.post("/import")

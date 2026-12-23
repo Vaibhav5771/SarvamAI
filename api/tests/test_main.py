@@ -1,17 +1,15 @@
 import os
-import tempfile
-from pathlib import Path
 
-_TEST_DB = Path(tempfile.gettempdir()) / "read-more-books-test.db"
-_TEST_DB.unlink(missing_ok=True)
-os.environ["DATABASE_PATH"] = str(_TEST_DB)
-os.environ.setdefault("WEB_ORIGIN", "http://localhost:3000")
+from fastapi.testclient import TestClient
 
-from fastapi.testclient import TestClient  # noqa: E402
+from auth import get_current_user_id
+from cost import log_usage
+from db import get_connection
+from main import app
 
-from cost import log_usage  # noqa: E402
-from db import get_connection  # noqa: E402
-from main import app  # noqa: E402
+# Contract-shape tests exercise route *behavior*, not Clerk verification
+# itself (that's test_auth.py) — so they run as a fixed authenticated user.
+app.dependency_overrides[get_current_user_id] = lambda: "test_user"
 
 
 def test_health_ok():
@@ -40,6 +38,18 @@ def test_cors_preflight_allows_authorization_header():
         assert resp.status_code == 200
         allowed = resp.headers.get("access-control-allow-headers", "").lower()
         assert "authorization" in allowed
+
+
+def test_protected_route_without_auth_returns_401():
+    # Real check, not the dependency override below: no Authorization header,
+    # no override -> Clerk's own verification runs and rejects it.
+    app.dependency_overrides.pop(get_current_user_id, None)
+    try:
+        with TestClient(app) as client:
+            resp = client.get("/books/1/pages")
+            assert resp.status_code == 401
+    finally:
+        app.dependency_overrides[get_current_user_id] = lambda: "test_user"
 
 
 def test_stub_routes_match_contract_shape():
