@@ -77,10 +77,8 @@ def test_stub_routes_match_contract_shape():
         assert client.get("/books/999/status").status_code == 404
         assert client.get("/books/999/pages").status_code == 404
 
-        ask = client.post(
-            f"/books/{book_id}/ask", json={"text": "hi", "lang": "hi-IN", "at_page": 1}
-        ).json()
-        assert {"turn_id", "grounding", "answer", "citations", "turn_back", "audio_url"} <= set(ask)
+        # /ask is real as of P5, not a fixture stub — see test_ask_integration.py
+        # for its contract shape and refusal-gate behavior against real excerpts.
 
         reply = client.post(f"/books/{book_id}/reply", json={"text": "hi", "turn_id": 1}).json()
         assert {"score", "verdict_text", "memory_delta", "due_at"} <= set(reply)
@@ -114,9 +112,12 @@ def test_one_fake_call_appears_in_usage_log():
     # per-request connection will work from P3 onward (see main.py's note
     # on app.state.db — one shared connection breaks across threadpool threads).
     conn = get_connection(os.environ["DATABASE_PATH"])
-    log_usage(conn, service="text-to-speech", unit_type="chars", units=42)
+    # Other tests (real network ones especially) share this same DB file and
+    # log their own real usage_log rows — fetch this call's own row by id,
+    # not "whatever's first in the table".
+    logged = log_usage(conn, service="text-to-speech", unit_type="chars", units=42)
 
-    row = conn.execute("SELECT * FROM usage_log").fetchone()
+    row = conn.execute("SELECT * FROM usage_log WHERE id = ?", (logged["id"],)).fetchone()
     assert row is not None
     assert row["service"] == "text-to-speech"
     conn.close()

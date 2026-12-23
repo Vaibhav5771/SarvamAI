@@ -37,3 +37,12 @@ def test_blank_lines_and_whitespace_are_ignored():
 
 def test_empty_text_yields_no_pages():
     assert paginate("", target_chars=1500) == []
+
+
+def test_hard_wrapped_lines_within_a_paragraph_become_spaces():
+    # Gutenberg's line-wrap artifact: a single \n inside a paragraph is not
+    # a real break. Left in, a model's naturally-spaced quote never
+    # exact-matches the stored text (found live in P5).
+    text = "His real name\nwas M. Annius Verus, and he\nwas sprung of a noble family."
+    pages = paginate(text, target_chars=1500)
+    assert pages == ["His real name was M. Annius Verus, and he was sprung of a noble family."]

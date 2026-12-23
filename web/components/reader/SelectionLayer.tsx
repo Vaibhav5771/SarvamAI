@@ -1,10 +1,13 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface SelectionLayerProps {
   text: string;
   onSelect?: (selectedText: string) => void;
+  /** An externally-driven highlight (the cited sentence from an answer).
+   * Shown until the user makes their own selection in this page. */
+  highlightText?: string;
 }
 
 /**
@@ -13,9 +16,14 @@ interface SelectionLayerProps {
  * disappears once the selection is cleared, so the chosen range is mirrored
  * into a <mark> that stays until the next selection replaces it.
  */
-export function SelectionLayer({ text, onSelect }: SelectionLayerProps) {
+export function SelectionLayer({ text, onSelect, highlightText }: SelectionLayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [range, setRange] = useState<[number, number] | null>(null);
+  const [userRange, setUserRange] = useState<[number, number] | null>(null);
+
+  useEffect(() => {
+    // A fresh citation takes over from whatever the user had selected before.
+    setUserRange(null);
+  }, [highlightText]);
 
   const handleSelection = useCallback(() => {
     const selection = window.getSelection();
@@ -35,10 +43,16 @@ export function SelectionLayer({ text, onSelect }: SelectionLayerProps) {
     const start = full.indexOf(selectedText);
     if (start === -1) return;
 
-    setRange([start, start + selectedText.length]);
+    setUserRange([start, start + selectedText.length]);
     onSelect?.(selectedText);
     selection.removeAllRanges();
   }, [onSelect]);
+
+  let range = userRange;
+  if (!range && highlightText) {
+    const start = text.indexOf(highlightText);
+    if (start !== -1) range = [start, start + highlightText.length];
+  }
 
   return (
     <div

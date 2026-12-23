@@ -46,3 +46,18 @@ def get_pages(conn: sqlite3.Connection, book_id: int, from_page: int, to_page: i
         (book_id, from_page, to_page),
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+def get_pages_by_numbers(conn: sqlite3.Connection, book_id: int, page_nos: list[int]) -> list[dict]:
+    """Non-contiguous lookup for retrieval results — preserves relevance
+    order (retrieve_top_k's order), not page order."""
+    if not page_nos:
+        return []
+    placeholders = ",".join("?" * len(page_nos))
+    rows = conn.execute(
+        f"SELECT page_no, source_page, text FROM pages "
+        f"WHERE book_id = ? AND page_no IN ({placeholders})",
+        (book_id, *page_nos),
+    ).fetchall()
+    by_page = {row["page_no"]: dict(row) for row in rows}
+    return [by_page[p] for p in page_nos if p in by_page]

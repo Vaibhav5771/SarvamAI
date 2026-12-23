@@ -16,7 +16,12 @@ def fetch_gutenberg_text(gutenberg_id: int | str) -> str:
     url = f"https://www.gutenberg.org/cache/epub/{gutenberg_id}/pg{gutenberg_id}.txt"
     resp = httpx.get(url, timeout=30, follow_redirects=True)
     resp.raise_for_status()
-    return resp.text
+    # Gutenberg serves \r\n line endings. A model asked to quote a sentence
+    # verbatim normalizes whitespace in its output, so a stored \r\n makes
+    # an otherwise-exact quote fail a substring check (found live: P5's
+    # citation matching silently fell back to "first sentence of the page"
+    # on every real answer, because the real quote never matched).
+    return resp.text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def strip_boilerplate(raw_text: str) -> str:

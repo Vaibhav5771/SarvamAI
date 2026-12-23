@@ -42,3 +42,11 @@ def test_fetch_real_meditations_text():
     body = strip_boilerplate(text)
     assert "MEDITATIONS" in body[:200]
     assert "By Marcus Aurelius" in body[:200]
+
+
+@pytest.mark.network
+def test_fetch_real_text_has_no_carriage_returns():
+    # Gutenberg serves \r\n — left in, a model's verbatim-quote citation
+    # never exact-matches the stored page text (found live in P5).
+    text = fetch_gutenberg_text(2680)
+    assert "\r" not in text

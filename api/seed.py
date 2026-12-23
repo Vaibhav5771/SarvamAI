@@ -6,6 +6,8 @@ Not specified by the plan; a judgment call, easy to swap later.
 import sqlite3
 
 from books_repo import insert_book, list_books
+from cost import log_usage
+from embed_service import ensure_book_embedded
 from ingest.gutenberg import fetch_gutenberg_text, strip_boilerplate
 from ingest.paginate import paginate
 
@@ -21,7 +23,15 @@ def import_gutenberg_book(conn: sqlite3.Connection, gutenberg_id: int | str, tit
     raw = fetch_gutenberg_text(gutenberg_id)
     body = strip_boilerplate(raw)
     pages = paginate(body)
-    return insert_book(conn, title=title, source="gutenberg", pages=pages)
+    book_id = insert_book(conn, title=title, source="gutenberg", pages=pages)
+
+    # Eager, not lazy: seeded books are the demo books, so the first real
+    # question shouldn't pay an embedding-latency tax.
+    tokens = ensure_book_embedded(conn, book_id, title)
+    if tokens:
+        log_usage(conn, service="embeddinggemma-2", unit_type="input_tokens", units=tokens)
+
+    return book_id
 
 
 def seed_if_empty(conn: sqlite3.Connection) -> None:

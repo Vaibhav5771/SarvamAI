@@ -12,13 +12,22 @@ interface Page {
   text: string;
 }
 
+interface Citation {
+  page_no: number;
+  text: string;
+}
+
 interface PageCanvasProps {
   bookId: string;
   onSelect?: (selectedText: string) => void;
   onPageChange?: (pageNo: number) => void;
+  /** Lights the cited sentence up on its page (B1/P5) — only takes effect
+   * once the user flips to that page, since page-flip has no API to jump
+   * to a page from outside; see PageCanvas's note in the P5 commit. */
+  citation?: Citation | null;
 }
 
-export function PageCanvas({ bookId, onSelect, onPageChange }: PageCanvasProps) {
+export function PageCanvas({ bookId, onSelect, onPageChange, citation }: PageCanvasProps) {
   const { apiFetch } = useApi();
   const [pages, setPages] = useState<Page[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +75,11 @@ export function PageCanvas({ bookId, onSelect, onPageChange }: PageCanvasProps) 
           className="flex size-full flex-col px-[8cqw] py-[9cqw]"
           key={page.page_no}
         >
-          <SelectionLayer text={page.text} onSelect={onSelect} />
+          <SelectionLayer
+            text={page.text}
+            onSelect={onSelect}
+            highlightText={citation?.page_no === page.page_no ? citation.text : undefined}
+          />
           <p className="mt-auto pt-[4cqw] text-center text-[2.8cqw] text-zinc-400 tabular-nums">
             {page.page_no}
           </p>
