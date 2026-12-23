@@ -51,25 +51,27 @@ class _FakeClient:
 
 
 def test_generate_answer_parses_structured_json(monkeypatch):
-    body = json.dumps({"answer": "Virtue is living in accord with nature.", "cited_sentence": "Live in accord with nature."})
+    body = json.dumps({"answer": "Virtue is living in accord with nature.", "quotes": ["Live in accord with nature."], "reading": True})
     fake = _FakeClient(_Response(body, _Usage(100, 20, cached_tokens=0)))
     monkeypatch.setattr(answer, "_get_client", lambda: fake)
 
-    text, cited, usage = answer.generate_answer("Meditations", [{"page_no": 1, "source_page": "1", "text": "Live in accord with nature."}], "What is virtue?")
+    got = answer.generate_answer("Meditations", [{"page_no": 1, "source_page": "1", "text": "Live in accord with nature."}], "What is virtue?")
+    usage = got.usage
 
-    assert text == "Virtue is living in accord with nature."
-    assert cited == "Live in accord with nature."
+    assert got.answer == "Virtue is living in accord with nature."
+    assert got.quotes == ["Live in accord with nature."]
+    assert got.reading is True
     assert usage.input_tokens == 100
     assert usage.output_tokens == 20
     assert usage.cached_input_tokens == 0
 
 
 def test_generate_answer_reports_cached_tokens(monkeypatch):
-    body = json.dumps({"answer": "a", "cited_sentence": "b"})
+    body = json.dumps({"answer": "a", "quotes": ["b"]})
     fake = _FakeClient(_Response(body, _Usage(100, 20, cached_tokens=80)))
     monkeypatch.setattr(answer, "_get_client", lambda: fake)
 
-    _, _, usage = answer.generate_answer("T", [{"page_no": 1, "source_page": "1", "text": "b"}], "q")
+    usage = answer.generate_answer("T", [{"page_no": 1, "source_page": "1", "text": "b"}], "q").usage
 
     assert usage.cached_input_tokens == 80
 
@@ -83,7 +85,7 @@ def test_generate_answer_raises_on_empty_content(monkeypatch):
 
 
 def test_system_prompt_is_stable_and_chunks_are_last(monkeypatch):
-    body = json.dumps({"answer": "a", "cited_sentence": "b"})
+    body = json.dumps({"answer": "a", "quotes": ["b"]})
     fake = _FakeClient(_Response(body, _Usage(10, 5)))
     monkeypatch.setattr(answer, "_get_client", lambda: fake)
 
@@ -98,15 +100,6 @@ def test_system_prompt_is_stable_and_chunks_are_last(monkeypatch):
     assert "excerpt text" in messages[-1]["content"]
     assert "What is virtue?" in messages[-1]["content"]
     assert call["reasoning_effort"] is None
-
-
-def test_find_citation_page_matches_the_right_excerpt():
-    excerpts = [
-        {"page_no": 1, "source_page": "1", "text": "Alpha sentence here."},
-        {"page_no": 2, "source_page": "2", "text": "Beta sentence lives here."},
-    ]
-    result = answer.find_citation_page(excerpts, "Beta sentence lives here.")
-    assert result["page_no"] == 2
 
 
 def test_generate_answer_recovers_from_degenerate_whitespace_json(monkeypatch):
@@ -129,12 +122,57 @@ def test_parse_answer_json_regex_fallback_recovers_both_fields():
     )
     parsed = answer._parse_answer_json(body)
     assert parsed["answer"] == "The mitochondria is the powerhouse of the cell."
-    assert parsed["cited_sentence"] == "The mitochondria is the powerhouse of the cell."
+    assert parsed["quotes"] == ["The mitochondria is the powerhouse of the cell."]
 
 
-def test_find_citation_page_falls_back_when_quote_not_found():
-    excerpts = [{"page_no": 1, "source_page": "1", "text": "First sentence. Second sentence."}]
-    result = answer.find_citation_page(excerpts, "a paraphrase that is not a real quote")
-    assert result["page_no"] == 1
-    assert result["text"] == "First sentence."
-    assert result["text"] in excerpts[0]["text"]
+def test_parse_answer_json_regex_fallback_recovers_a_quotes_array():
+    body = '{"answer": "A.", "quotes": ["One.", "Two."], "reading": false   \n\n  \n  '
+    parsed = answer._parse_answer_json(body)
+    assert parsed["quotes"] == ["One.", "Two."]
+
+
+def test_the_system_prompt_carries_persona_and_the_chosen_mode(monkeypatch):
+    body = json.dumps({"answer": "a", "quotes": ["b"], "reading": False})
+    fake = _FakeClient(_Response(body, _Usage(10, 5)))
+    monkeypatch.setattr(answer, "_get_client", lambda: fake)
+    excerpts = [{"page_no": 1, "source_page": "1", "text": "b"}]
+
+    answer.generate_answer("Meditations", excerpts, "q", mode="argue")
+    answer.generate_answer("Some Upload", excerpts, "q", mode="nonsense")
+
+    first, second = (c["messages"][0]["content"] for c in fake.chat.calls)
+    assert "Marcus Aurelius" in first and "Politely disagree" in first
+    assert "the book itself" in second and "what you meant" in second  # neutral card, default mode
+
+
+def test_resolve_citations_locates_across_a_line_wrap_and_curly_quotes():
+    page = "He said that we should fear\nnever beginning to live. Also \u201cbe calm\u201d now."
+    excerpts = [{"page_no": 4, "source_page": "4", "text": page}]
+
+    cites = answer.resolve_citations(excerpts, ["we should fear never beginning to live.", 'Also "be calm" now.'])
+
+    assert [c["page_no"] for c in cites] == [4, 4]
+    for c in cites:
+        assert page[c["start"]:c["end"]] == c["text"]
+
+
+def test_resolve_citations_keeps_a_paraphrase_as_text_only_and_never_lights_it():
+    excerpts = [{"page_no": 1, "source_page": "1", "text": "Real sentence here."}]
+
+    cites = answer.resolve_citations(excerpts, ["A paraphrase of something."])
+
+    assert cites == [{"page_no": None, "text": "A paraphrase of something.", "start": None, "end": None}]
+
+
+def test_resolve_citations_merges_overlaps_caps_at_three_and_keeps_reply_order():
+    page = "Alpha one. Beta two. Gamma three. Delta four. Epsilon five."
+    excerpts = [{"page_no": 2, "source_page": "2", "text": page}]
+
+    cites = answer.resolve_citations(
+        excerpts, ["Delta four.", "Alpha one. Beta two.", "Beta two.", "Gamma three.", "Epsilon five."]
+    )
+
+    assert len(cites) == 3
+    assert cites[0]["text"] == "Delta four."          # first in the reply
+    assert cites[1]["text"] == "Alpha one. Beta two."  # absorbed "Beta two."
+    assert cites[2]["text"] == "Gamma three."

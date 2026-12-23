@@ -80,11 +80,9 @@ def test_stub_routes_match_contract_shape():
         # /ask is real as of P5, not a fixture stub — see test_ask_integration.py
         # for its contract shape and refusal-gate behavior against real excerpts.
 
-        reply = client.post(f"/books/{book_id}/reply", json={"text": "hi", "turn_id": 1}).json()
-        assert {"score", "verdict_text", "memory_delta", "due_at"} <= set(reply)
-
-        assert client.get(f"/books/{book_id}/memory").json()
-        assert client.get(f"/books/{book_id}/history").json()
+        # /reply and /memory are real as of P7 -- see test_reply.py.
+        assert client.get(f"/books/{book_id}/memory").json() == []
+        assert client.get(f"/books/{book_id}/history").json() == []
         assert client.get(f"/books/{book_id}/due").json()
 
 

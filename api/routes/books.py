@@ -5,19 +5,58 @@ from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from auth import get_current_user_id
 from books_repo import get_book, get_pages, list_books
 from deps import get_db
+from progress_repo import get_progress, list_progress, save_progress
 from seed import import_gutenberg_book
 
 router = APIRouter(prefix="/books", tags=["books"], dependencies=[Depends(get_current_user_id)])
 
 
 @router.get("")
-def books_shelf(db: sqlite3.Connection = Depends(get_db)):
+def books_shelf(
+    user_id: str = Depends(get_current_user_id),
+    db: sqlite3.Connection = Depends(get_db),
+):
     """Not in the frozen contract — P3's shelf needs a listing route the
-    contract never specified. Added as the smallest fix for that gap."""
+    contract never specified. Added as the smallest fix for that gap.
+    `progress` is the reader's real bookmark (null until they open the book)."""
+    progress = list_progress(db, user_id=user_id)
     return [
-        {"book_id": b["id"], "title": b["title"], "source": b["source"], "n_pages": b["n_pages"]}
+        {
+            "book_id": b["id"],
+            "title": b["title"],
+            "source": b["source"],
+            "n_pages": b["n_pages"],
+            "progress": progress.get(b["id"]),
+        }
         for b in list_books(db)
     ]
+
+
+@router.get("/{book_id}/progress")
+def read_progress(
+    book_id: int,
+    user_id: str = Depends(get_current_user_id),
+    db: sqlite3.Connection = Depends(get_db),
+):
+    if get_book(db, book_id) is None:
+        raise HTTPException(status_code=404, detail="book not found")
+    return get_progress(db, user_id=user_id, book_id=book_id)
+
+
+@router.put("/{book_id}/progress")
+def write_progress(
+    book_id: int,
+    body: dict,
+    user_id: str = Depends(get_current_user_id),
+    db: sqlite3.Connection = Depends(get_db),
+):
+    book = get_book(db, book_id)
+    if book is None:
+        raise HTTPException(status_code=404, detail="book not found")
+    page = body.get("page")
+    if isinstance(page, bool) or not isinstance(page, int) or not 1 <= page <= (book["n_pages"] or 0):
+        raise HTTPException(status_code=400, detail="page must be within the book")
+    return save_progress(db, user_id=user_id, book_id=book_id, page=page)
 
 
 @router.post("/import")

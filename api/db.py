@@ -49,6 +49,8 @@ CREATE TABLE IF NOT EXISTS turns (
     grounding     TEXT CHECK (grounding IN ('from_book', 'partial', 'not_found')),
     selected_text TEXT,
     turn_back     TEXT,
+    mode          TEXT,
+    citations     TEXT,
     reply         TEXT,
     score         REAL,
     due_at        TEXT,
@@ -67,6 +69,15 @@ CREATE TABLE IF NOT EXISTS memory (
     interval_days  INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_memory_user_book ON memory(user_id, book_id);
+
+CREATE TABLE IF NOT EXISTS reading_progress (
+    user_id    TEXT NOT NULL REFERENCES users(clerk_user_id),
+    book_id    INTEGER NOT NULL REFERENCES books(id),
+    last_page  INTEGER NOT NULL,
+    max_page   INTEGER NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, book_id)
+);
 
 CREATE TABLE IF NOT EXISTS audio (
     hash          TEXT PRIMARY KEY,
@@ -92,7 +103,9 @@ CREATE TABLE IF NOT EXISTS usage_log (
 def get_connection(db_path: str | Path) -> sqlite3.Connection:
     path = Path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_path)
+    # FastAPI may open, use and close a request's connection on different
+    # threadpool threads. Never concurrently: each request has its own.
+    conn = sqlite3.connect(db_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -101,11 +114,24 @@ def get_connection(db_path: str | Path) -> sqlite3.Connection:
 def init_db(db_path: str | Path) -> sqlite3.Connection:
     conn = get_connection(db_path)
     conn.executescript(SCHEMA)
+    _add_missing_columns(conn)
     conn.commit()
     return conn
 
 
+# No migration system: databases created before a column existed get it here.
+_LATER_COLUMNS = {"turns": (("mode", "TEXT"), ("citations", "TEXT"))}
+
+
+def _add_missing_columns(conn: sqlite3.Connection) -> None:
+    for table, columns in _LATER_COLUMNS.items():
+        have = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+        for name, kind in columns:
+            if name not in have:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
+
+
 TABLES = (
     "users", "books", "pages", "chunks", "vectors",
-    "turns", "memory", "audio", "usage_log",
+    "turns", "memory", "reading_progress", "audio", "usage_log",
 )

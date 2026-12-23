@@ -1,5 +1,5 @@
 import ask_service
-from answer import AnswerParseError, ChatUsage
+from answer import AnswerParseError, ChatUsage, GeneratedAnswer
 from books_repo import insert_book
 from db import init_db
 
@@ -35,7 +35,7 @@ def test_not_found_never_calls_chat(tmp_path, monkeypatch):
 
     assert result["grounding"] == "not_found"
     assert result["citations"] == []
-    assert result["answer"] == ask_service.NOT_FOUND_ANSWER
+    assert result["answer"] == ask_service.NOT_FOUND_ANSWERS["hi-IN"]
 
     services_logged = {r["service"] for r in conn.execute("SELECT service FROM usage_log")}
     assert "sarvam-105b-conversations" not in services_logged
@@ -53,7 +53,7 @@ def test_from_book_returns_answer_and_citation(tmp_path, monkeypatch):
 
     monkeypatch.setattr(
         ask_service, "generate_answer",
-        lambda title, excerpts, question: ("The answer.", "p1 text", ChatUsage(input_tokens=100, cached_input_tokens=20, output_tokens=15)),
+        lambda title, excerpts, question, **kwargs: GeneratedAnswer("The answer.", ["p1 text"], "And you?", False, ChatUsage(input_tokens=100, cached_input_tokens=20, output_tokens=15)),
     )
 
     result = ask_service.handle_ask(
@@ -80,7 +80,7 @@ def test_selected_text_biases_the_retrieval_query(tmp_path, monkeypatch):
     _patch_common(monkeypatch)
     monkeypatch.setattr(
         ask_service, "generate_answer",
-        lambda title, excerpts, question: ("a", "p1 text", ChatUsage(100, 0, 10)),
+        lambda title, excerpts, question, **kwargs: GeneratedAnswer("a", ["p1 text"], "q?", False, ChatUsage(100, 0, 10)),
     )
 
     captured = {}
@@ -125,11 +125,11 @@ def test_retries_once_on_parse_failure_then_succeeds(tmp_path, monkeypatch):
 
     attempts = []
 
-    def flaky_then_ok(title, excerpts, question):
+    def flaky_then_ok(title, excerpts, question, **kwargs):
         attempts.append(1)
         if len(attempts) == 1:
             raise AnswerParseError("degenerate output", ChatUsage(50, 0, 5))
-        return "The answer.", "p1 text", ChatUsage(100, 0, 15)
+        return GeneratedAnswer("The answer.", ["p1 text"], "q?", False, ChatUsage(100, 0, 15))
 
     monkeypatch.setattr(ask_service, "generate_answer", flaky_then_ok)
 
@@ -153,7 +153,7 @@ def test_degrades_to_partial_after_two_failed_attempts(tmp_path, monkeypatch):
     book_id = _seed(conn)
     _patch_common(monkeypatch)
 
-    def always_fails(title, excerpts, question):
+    def always_fails(title, excerpts, question, **kwargs):
         raise AnswerParseError("degenerate output", ChatUsage(50, 0, 5))
 
     monkeypatch.setattr(ask_service, "generate_answer", always_fails)
@@ -164,7 +164,75 @@ def test_degrades_to_partial_after_two_failed_attempts(tmp_path, monkeypatch):
 
     assert result["grounding"] == "partial"
     assert result["citations"] == []
-    assert result["answer"] == ask_service.PARSE_FAILURE_ANSWER
+    assert result["answer"] == ask_service.PARSE_FAILURE_ANSWERS["hi-IN"]
 
     turn = conn.execute("SELECT grounding FROM turns WHERE id = ?", (result["turn_id"],)).fetchone()
     assert turn["grounding"] == "partial"
+
+
+def _stub_answer(monkeypatch, quotes, reading=False, seen=None):
+    def fake(title, excerpts, question, **kwargs):
+        if seen is not None:
+            seen.append(kwargs)
+        return GeneratedAnswer("The answer.", quotes, "q?", reading, ChatUsage(100, 0, 15))
+
+    monkeypatch.setattr(ask_service, "generate_answer", fake)
+
+
+def test_a_reading_reply_is_partial_but_still_lights_its_quote(tmp_path, monkeypatch):
+    conn = init_db(tmp_path / "app.db")
+    book_id = _seed(conn)
+    _patch_common(monkeypatch)
+    _stub_answer(monkeypatch, ["p1 text"], reading=True)
+
+    result = ask_service.handle_ask(conn, user_id="u1", book_id=book_id, question="q", at_page=1, selected_text=None)
+
+    assert result["grounding"] == "partial"
+    assert result["reading"] is True
+    assert result["citations"][0]["start"] == 0
+
+
+def test_no_located_quote_is_partial_and_the_quote_stays_as_text(tmp_path, monkeypatch):
+    conn = init_db(tmp_path / "app.db")
+    book_id = _seed(conn)
+    _patch_common(monkeypatch)
+    _stub_answer(monkeypatch, ["something paraphrased"])
+
+    result = ask_service.handle_ask(conn, user_id="u1", book_id=book_id, question="q", at_page=1, selected_text=None)
+
+    assert result["grounding"] == "partial"
+    assert result["citations"] == [{"page_no": None, "text": "something paraphrased", "start": None, "end": None}]
+
+
+def test_mode_is_stored_defaulted_and_citations_replay_from_history(tmp_path, monkeypatch):
+    from turns_repo import list_turns
+
+    conn = init_db(tmp_path / "app.db")
+    book_id = _seed(conn)
+    _patch_common(monkeypatch)
+    seen = []
+    _stub_answer(monkeypatch, ["p1 text", "p2 text"], seen=seen)
+
+    ask_service.handle_ask(conn, user_id="u1", book_id=book_id, question="a", at_page=1, selected_text=None, mode="argue")
+    ask_service.handle_ask(conn, user_id="u1", book_id=book_id, question="b", at_page=1, selected_text=None, mode="bogus")
+
+    assert [k["mode"] for k in seen] == ["argue", "meant"]
+    newest, older = list_turns(conn, user_id="u1", book_id=book_id)
+    assert (older["mode"], newest["mode"]) == ("argue", "meant")
+    assert [(c["page_no"], c["start"]) for c in older["citations"]] == [(1, 0), (2, 0)]
+
+
+def test_tts_speaks_the_answer_only_never_a_quote(tmp_path, monkeypatch):
+    conn = init_db(tmp_path / "app.db")
+    book_id = _seed(conn)
+    _patch_common(monkeypatch)
+    _stub_answer(monkeypatch, ["p1 text"])
+    spoken = []
+    monkeypatch.setattr(
+        ask_service.speech, "synthesize",
+        lambda conn, text, language_code: spoken.append(text) or {"billed_chars": 0, "audio_url": None, "engine": "device"},
+    )
+
+    ask_service.handle_ask(conn, user_id="u1", book_id=book_id, question="q", at_page=1, selected_text=None)
+
+    assert "The answer." in spoken and "p1 text" not in spoken

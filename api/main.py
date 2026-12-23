@@ -4,8 +4,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import config
+import speech
+from ask_service import NOT_FOUND_ANSWERS
 from db import init_db
-from routes import ask, books, history, reply
+from routes import ask, audio, books, history, reply
 from seed import seed_if_empty
 
 
@@ -14,6 +16,7 @@ async def lifespan(app: FastAPI):
     conn = init_db(config.DATABASE_PATH)
     if config.SEED_ON_BOOT:
         seed_if_empty(conn)
+    speech.warm_not_found_cache(conn, NOT_FOUND_ANSWERS)
     conn.close()
     yield
 
@@ -32,6 +35,7 @@ app.include_router(books.router)
 app.include_router(ask.router)
 app.include_router(reply.router)
 app.include_router(history.router)
+app.include_router(audio.router)
 
 
 @app.get("/health")

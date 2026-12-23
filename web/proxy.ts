@@ -1,10 +1,22 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
 
-// Everything protected except the landing page and the auth pages
-// themselves (those must stay reachable or no one could ever sign in).
-const isPublicRoute = createRouteMatcher(["/", "/sign-in(.*)", "/sign-up(.*)"]);
+// Everything protected except the landing page, the auth pages, and the
+// SSO hand-off (those must stay reachable or no one could ever sign in).
+const isPublicRoute = createRouteMatcher(["/", "/sign-in(.*)", "/sign-up(.*)", "/sso-callback(.*)"]);
+const isAuthPage = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)"]);
 
 export default clerkMiddleware(async (auth, req) => {
+  const { userId } = await auth();
+
+  // "/" has no page of its own: send readers to their shelf, everyone else to sign in.
+  if (req.nextUrl.pathname === "/") {
+    return NextResponse.redirect(new URL(userId ? "/shelf" : "/sign-in", req.url));
+  }
+  // A signed-in reader on an auth page would hit "session already exists".
+  if (userId && isAuthPage(req)) {
+    return NextResponse.redirect(new URL("/shelf", req.url));
+  }
   if (!isPublicRoute(req)) {
     await auth.protect();
   }

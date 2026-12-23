@@ -1,9 +1,17 @@
 """One ask turn: retrieve -> gate (B1) -> chat, or refuse without ever
-calling chat (no LLM call, no TTS call on a not_found)."""
+calling chat (no LLM call, no TTS call on a not_found). Every turn also
+speaks its answer (bulbul TTS, cached, device fallback) -- P6."""
 
 import sqlite3
 
-from answer import AnswerParseError, ChatUsage, find_citation_page, generate_answer
+import speech
+from answer import (
+    AnswerParseError,
+    ChatUsage,
+    generate_answer,
+    normalize_mode,
+    resolve_citations,
+)
 from books_repo import get_book, get_pages_by_numbers
 from cost import log_usage
 from embed import embed_query
@@ -16,6 +24,17 @@ from turns_repo import create_turn, set_turn_answer
 NOT_FOUND_ANSWER = "I can't find that in this book."
 PARSE_FAILURE_ANSWER = "Something went wrong forming that answer — please try asking again."
 
+NOT_FOUND_ANSWERS = {
+    "en-IN": NOT_FOUND_ANSWER,
+    "hi-IN": "यह बात मुझे इस किताब में नहीं मिली।",
+    "mr-IN": "हे मला या पुस्तकात सापडले नाही.",
+}
+PARSE_FAILURE_ANSWERS = {
+    "en-IN": PARSE_FAILURE_ANSWER,
+    "hi-IN": "जवाब बनाने में गड़बड़ हुई। कृपया फिर से पूछिए।",
+    "mr-IN": "उत्तर तयार करताना अडचण आली. कृपया पुन्हा विचारा.",
+}
+
 
 def handle_ask(
     conn: sqlite3.Connection,
@@ -25,7 +44,10 @@ def handle_ask(
     question: str,
     at_page: int | None,
     selected_text: str | None,
+    lang: str = "hi-IN",
+    mode: str | None = None,
 ) -> dict:
+    mode = normalize_mode(mode)
     book = get_book(conn, book_id)
     turn_id = create_turn(
         conn,
@@ -34,6 +56,7 @@ def handle_ask(
         page_no=at_page,
         question=question,
         selected_text=selected_text,
+        mode=mode,
     )
 
     embed_tokens = ensure_book_embedded(conn, book_id, book["title"])
@@ -53,9 +76,12 @@ def handle_ask(
 
     top_pages = retrieve_top_k(conn, book_id, query_vector, k=3)
     excerpts = get_pages_by_numbers(conn, book_id, top_pages)
+    if selected_text and at_page:
+        # The page the reader is on is searched first for a quote.
+        excerpts.sort(key=lambda e: e["page_no"] != at_page)
 
     if not excerpts:
-        return _not_found(conn, turn_id)
+        return _not_found(conn, turn_id, lang)
 
     gate_prob, gate_tokens = check_groundedness(question, [e["text"] for e in excerpts])
     log_usage(
@@ -64,7 +90,7 @@ def handle_ask(
     )
 
     if not is_grounded(gate_prob):
-        return _not_found(conn, turn_id)
+        return _not_found(conn, turn_id, lang)
 
     # The chat skill's own docs flag this as "real and a little flaky" —
     # verified live twice in one session (a whitespace runaway, and a
@@ -72,40 +98,68 @@ def handle_ask(
     # recover). One retry, each attempt's cost logged even if it fails, so
     # a flaky reply degrades instead of 500ing the whole request.
     try:
-        answer_text, cited_sentence, chat_usage = generate_answer(
-            book["title"], excerpts, question
-        )
+        generated = generate_answer(book["title"], excerpts, question, lang=lang, mode=mode)
     except AnswerParseError as first_error:
         _log_chat_usage(conn, first_error.usage, turn_id)
         try:
-            answer_text, cited_sentence, chat_usage = generate_answer(
-                book["title"], excerpts, question
-            )
+            generated = generate_answer(book["title"], excerpts, question, lang=lang, mode=mode)
         except AnswerParseError as second_error:
             _log_chat_usage(conn, second_error.usage, turn_id)
-            set_turn_answer(conn, turn_id, answer=PARSE_FAILURE_ANSWER, grounding="partial")
+            failure = PARSE_FAILURE_ANSWERS.get(lang, PARSE_FAILURE_ANSWER)
+            set_turn_answer(conn, turn_id, answer=failure, grounding="partial")
             return {
                 "turn_id": turn_id,
                 "grounding": "partial",
-                "answer": PARSE_FAILURE_ANSWER,
+                "reading": False,
+                "answer": failure,
                 "citations": [],
                 "turn_back": None,
-                "audio_url": None,
+                **_speak(conn, turn_id, failure, lang),
             }
 
-    answer_text = truncate_at_sentence(answer_text, 250)
-    _log_chat_usage(conn, chat_usage, turn_id)
+    answer_text = truncate_at_sentence(generated.answer, 250)
+    _log_chat_usage(conn, generated.usage, turn_id)
 
-    citation = find_citation_page(excerpts, cited_sentence)
-    set_turn_answer(conn, turn_id, answer=answer_text, grounding="from_book")
+    citations = resolve_citations(excerpts, generated.quotes)
+    located = [c for c in citations if c["start"] is not None]
+    # A reply with no located quote, or one that interprets beyond the page,
+    # is honest about it: partial, never from_book.
+    grounding = "from_book" if located and not generated.reading else "partial"
+    turn_back = truncate_at_sentence(generated.turn_back.strip(), 150) or None
+    set_turn_answer(
+        conn, turn_id, answer=answer_text, grounding=grounding,
+        turn_back=turn_back, page_no=located[0]["page_no"] if located else None,
+        citations=citations,
+    )
 
     return {
         "turn_id": turn_id,
-        "grounding": "from_book",
+        "grounding": grounding,
+        "reading": generated.reading,
         "answer": answer_text,
-        "citations": [citation],
-        "turn_back": None,  # P7
-        "audio_url": None,  # P6
+        "citations": citations,
+        "turn_back": turn_back,
+        # Its own clip, so P9 can replay the question alone from the cache.
+        "turn_back_audio_url": (
+            _speak(conn, turn_id, turn_back, lang)["audio_url"] if turn_back else None
+        ),
+        **_speak(conn, turn_id, answer_text, lang),
+    }
+
+
+def _speak(conn: sqlite3.Connection, turn_id: int, text: str, lang: str) -> dict:
+    """TTS the answer, cached by hash(text, speaker, lang) -- a repeat turn
+    (or the spaced re-ask in P9) never pays for synthesis twice."""
+    result = speech.synthesize(conn, text=text, language_code=lang)
+    if result["billed_chars"]:
+        log_usage(
+            conn, service="text-to-speech", unit_type="chars",
+            units=result["billed_chars"], turn_id=turn_id,
+        )
+    return {
+        "audio_url": result["audio_url"],
+        "tts_engine": result["engine"],
+        "language_code": lang,
     }
 
 
@@ -127,13 +181,18 @@ def _log_chat_usage(conn: sqlite3.Connection, chat_usage: ChatUsage, turn_id: in
     )
 
 
-def _not_found(conn: sqlite3.Connection, turn_id: int) -> dict:
-    set_turn_answer(conn, turn_id, answer=NOT_FOUND_ANSWER, grounding="not_found")
+def _not_found(conn: sqlite3.Connection, turn_id: int, lang: str) -> dict:
+    refusal = NOT_FOUND_ANSWERS.get(lang, NOT_FOUND_ANSWER)
+    set_turn_answer(conn, turn_id, answer=refusal, grounding="not_found")
     return {
         "turn_id": turn_id,
         "grounding": "not_found",
-        "answer": NOT_FOUND_ANSWER,
+        "reading": False,
+        "answer": refusal,
         "citations": [],
         "turn_back": None,
-        "audio_url": None,
+        # Always a cache hit in production: main.py's startup pre-synthesizes
+        # this exact clip per language, so the gate path never calls Sarvam
+        # TTS live (B1's "no TTS call" guarantee holds for TTS too).
+        **_speak(conn, turn_id, refusal, lang),
     }

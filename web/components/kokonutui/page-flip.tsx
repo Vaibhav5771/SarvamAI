@@ -43,6 +43,8 @@ export interface PageFlipProps {
   pages?: ReactNode[];
   /** Called with the spread index after a page settles. */
   onSpreadChange?: (spread: number) => void;
+  /** Index of the page to open at. Change the component's key to jump again. */
+  initialPage?: number;
   className?: string;
 }
 
@@ -206,6 +208,7 @@ function foldStyles(turn: Turn, w: number, h: number) {
 export default function PageFlip({
   pages = DEFAULT_PAGES,
   onSpreadChange,
+  initialPage = 0,
   className,
 }: PageFlipProps) {
   const reduceMotion = useReducedMotion();
@@ -216,7 +219,7 @@ export default function PageFlip({
   const [single, setSingle] = useState(false);
   const singleRef = useRef(false);
   // The spread on two pages, or the page on one.
-  const [spread, setSpread] = useState(0);
+  const [spread, setSpread] = useState(() => Math.ceil(initialPage / 2));
   const [turn, setTurn] = useState<Turn | null>(null);
   /** The spread a committed turn is heading for, so the book recenters with it. */
   const [heading, setHeading] = useState<number | null>(null);
@@ -519,7 +522,7 @@ export default function PageFlip({
             <div
               className="pointer-events-none absolute inset-0"
               style={{
-                filter: `drop-shadow(0 ${2 + fold.progress * 6}px ${6 + fold.progress * 10}px rgb(0 0 0 / ${0.12 + (1 - fold.progress) * 0.1}))`,
+                filter: `drop-shadow(0 ${2 + fold.progress * 6}px ${6 + fold.progress * 10}px color-mix(in oklab, var(--paper-fold-shadow) ${Math.round((0.12 + (1 - fold.progress) * 0.1) * 100)}%, transparent))`,
               }}
             >
               <Paper
@@ -534,7 +537,7 @@ export default function PageFlip({
         </div>
       </div>
 
-      <div className="mt-5 flex items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
+      <div className="mt-5 flex items-center gap-3 font-serif text-xs tracking-[0.14em] text-muted-foreground uppercase">
         <NavButton
           disabled={spread === 0}
           label="Previous page"
@@ -573,15 +576,13 @@ function Paper({
   return (
     <div
       className={cn(
-        "@container absolute top-0 h-full w-1/2 origin-top-left overflow-hidden text-zinc-900 dark:text-zinc-100",
+        "@container absolute top-0 h-full w-1/2 origin-top-left overflow-hidden text-paper-foreground",
         // The back of a sheet is a shade darker, so a fold reads as paper.
-        back
-          ? "bg-[#f1efe9] dark:bg-zinc-800"
-          : "bg-[#fbfaf7] dark:bg-zinc-900",
+        back ? "bg-paper-back" : "bg-paper",
         side === "left"
           ? "left-0 rounded-l-sm shadow-[inset_-1px_0_0_rgb(0_0_0/0.06)]"
           : "left-1/2 rounded-r-sm shadow-[inset_1px_0_0_rgb(0_0_0/0.06)]",
-        "ring-1 ring-black/5 dark:ring-white/10"
+        "ring-1 ring-paper-border"
       )}
       style={style}
     >
@@ -593,7 +594,7 @@ function Paper({
       <span
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute inset-y-0 w-[8%] from-black/[0.07] to-transparent dark:from-black/40",
+          "pointer-events-none absolute inset-y-0 w-[8%] from-paper-foreground/8 to-transparent",
           side === "left" ? "right-0 bg-linear-to-l" : "left-0 bg-linear-to-r"
         )}
       />
@@ -620,7 +621,7 @@ function NavButton({
       // so the arrow keys keep working.
       aria-disabled={disabled || undefined}
       aria-label={label}
-      className="flex size-8 items-center justify-center rounded-full text-zinc-600 ring-1 ring-black/10 transition-colors duration-150 ease-out hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-700/50 aria-disabled:cursor-default aria-disabled:text-zinc-300 aria-disabled:hover:bg-transparent aria-disabled:hover:text-zinc-300 dark:text-zinc-300 dark:ring-white/15 dark:aria-disabled:text-zinc-600 dark:hover:bg-white/10 dark:hover:text-white dark:aria-disabled:hover:bg-transparent dark:aria-disabled:hover:text-zinc-600"
+      className="flex size-8 items-center justify-center rounded-full text-muted-foreground ring-1 ring-border transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-default aria-disabled:text-muted-foreground/40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground/40"
       onClick={disabled ? undefined : onClick}
       onKeyDown={onKeyDown}
       type="button"
@@ -643,195 +644,8 @@ function NavButton({
 
 /* Demo: a restaurant's spring menu. Sizes are in cqw so a page scales whole. */
 
-interface Dish {
-  name: string;
-  note: string;
-  price: string;
-}
 
-function Course({
-  title,
-  dishes,
-  page,
-}: {
-  title: string;
-  dishes: Dish[];
-  page: number;
-}) {
-  return (
-    <div className="flex size-full flex-col px-[9cqw] pt-[10cqw] pb-[7cqw]">
-      <p className="text-[3.4cqw] text-zinc-500 uppercase tracking-[0.2em] dark:text-zinc-400">
-        {title}
-      </p>
-      <div className="mt-[3cqw] h-px w-[10cqw] bg-emerald-800/40 dark:bg-emerald-300/40" />
-      <ul className="mt-[6cqw] flex flex-col gap-[5.5cqw]">
-        {dishes.map((dish) => (
-          <li key={dish.name}>
-            <p className="flex items-baseline gap-[2cqw]">
-              <span className="font-medium text-[4.6cqw] leading-tight">
-                {dish.name}
-              </span>
-              <span className="mb-[0.8cqw] flex-1 self-end border-zinc-300 border-b border-dotted dark:border-zinc-700" />
-              <span className="text-[4cqw] tabular-nums">{dish.price}</span>
-            </p>
-            <p className="mt-[1cqw] text-[3.4cqw] text-zinc-500 leading-snug dark:text-zinc-400">
-              {dish.note}
-            </p>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-auto text-center text-[3cqw] text-zinc-400 tabular-nums dark:text-zinc-500">
-        {page}
-      </p>
-    </div>
-  );
-}
-
-const DEFAULT_PAGES: ReactNode[] = [
-  <div
-    className="flex size-full flex-col items-center justify-center bg-emerald-900 px-[10cqw] text-center text-[#f3efe4]"
-    key="cover"
-  >
-    <svg
-      aria-hidden="true"
-      className="w-[22cqw]"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.2}
-      viewBox="0 0 48 48"
-    >
-      <circle cx="24" cy="24" r="22" />
-      <path d="M24 10c6 6 6 22 0 28M24 10c-6 6-6 22 0 28M10 24h28" />
-    </svg>
-    <p className="mt-[8cqw] font-medium text-[8cqw] leading-none tracking-tight">
-      Maison Céleste
-    </p>
-    <p className="mt-[3cqw] text-[3.4cqw] uppercase tracking-[0.3em] opacity-70">
-      Spring menu
-    </p>
-    <p className="absolute bottom-[8cqw] text-[3cqw] opacity-60">
-      Turn the corner
-    </p>
-  </div>,
-  <div
-    className="flex size-full flex-col px-[10cqw] pt-[12cqw] pb-[7cqw]"
-    key="welcome"
-  >
-    <p className="font-medium text-[6.5cqw] leading-tight tracking-tight">
-      Welcome
-    </p>
-    <p className="mt-[5cqw] text-[3.8cqw] text-zinc-600 leading-relaxed dark:text-zinc-300">
-      Everything on this menu comes from farms within a morning's drive. It
-      changes when the market does, so ask what came in today.
-    </p>
-    <dl className="mt-[8cqw] grid grid-cols-[auto_1fr] gap-x-[5cqw] gap-y-[2.5cqw] text-[3.4cqw]">
-      <dt className="text-zinc-500 dark:text-zinc-400">Lunch</dt>
-      <dd>Tue–Sat, 12:00–14:30</dd>
-      <dt className="text-zinc-500 dark:text-zinc-400">Dinner</dt>
-      <dd>Tue–Sat, 19:00–22:30</dd>
-      <dt className="text-zinc-500 dark:text-zinc-400">Chef</dt>
-      <dd>Camille Arnaud</dd>
-    </dl>
-    <p className="mt-auto text-center text-[3cqw] text-zinc-400 dark:text-zinc-500">
-      1
-    </p>
-  </div>,
-  <Course
-    dishes={[
-      {
-        name: "White asparagus",
-        note: "Brown butter, hazelnut, chervil",
-        price: "16",
-      },
-      {
-        name: "Spring pea soup",
-        note: "Mint, crème fraîche, sourdough",
-        price: "12",
-      },
-      {
-        name: "Trout rillettes",
-        note: "Pickled radish, rye crisps",
-        price: "15",
-      },
-      { name: "Burrata", note: "Blood orange, fennel pollen", price: "17" },
-    ]}
-    key="starters"
-    page={2}
-    title="To start"
-  />,
-  <Course
-    dishes={[
-      {
-        name: "Roast chicken",
-        note: "Morels, vin jaune, new potatoes",
-        price: "32",
-      },
-      { name: "Hake", note: "Clams, leeks, parsley sauce", price: "34" },
-      {
-        name: "Lamb shoulder",
-        note: "Slow cooked, flageolets, salsa verde",
-        price: "36",
-      },
-      {
-        name: "Wild garlic gnocchi",
-        note: "Pecorino, lemon, broad beans",
-        price: "26",
-      },
-    ]}
-    key="mains"
-    page={3}
-    title="Mains"
-  />,
-  <Course
-    dishes={[
-      { name: "Grilled leeks", note: "Romesco, toasted almonds", price: "9" },
-      { name: "Glazed carrots", note: "Honey, cumin, yogurt", price: "8" },
-      { name: "Green salad", note: "Mustard dressing, herbs", price: "7" },
-      { name: "Pommes purée", note: "A lot of butter", price: "7" },
-    ]}
-    key="sides"
-    page={4}
-    title="On the side"
-  />,
-  <Course
-    dishes={[
-      {
-        name: "Rhubarb tart",
-        note: "Almond cream, vanilla ice cream",
-        price: "11",
-      },
-      { name: "Chocolate mousse", note: "Olive oil, sea salt", price: "10" },
-      {
-        name: "Strawberries",
-        note: "Elderflower, black pepper meringue",
-        price: "11",
-      },
-      { name: "Cheese", note: "Three from the trolley, quince", price: "14" },
-    ]}
-    key="desserts"
-    page={5}
-    title="Desserts"
-  />,
-  <Course
-    dishes={[
-      { name: "Sancerre", note: "Loire, Sauvignon Blanc, 2024", price: "13" },
-      { name: "Chablis", note: "Burgundy, Chardonnay, 2023", price: "15" },
-      { name: "Morgon", note: "Beaujolais, Gamay, 2022", price: "12" },
-      { name: "Bandol rosé", note: "Provence, Mourvèdre, 2024", price: "11" },
-    ]}
-    key="wine"
-    page={6}
-    title="By the glass"
-  />,
-  <div
-    className="flex size-full flex-col items-center justify-center bg-emerald-900 px-[10cqw] text-center text-[#f3efe4]"
-    key="back"
-  >
-    <p className="font-medium text-[5cqw] tracking-tight">Merci</p>
-    <p className="mt-[4cqw] text-[3.4cqw] leading-relaxed opacity-70">
-      14 rue des Vignes, Lyon
-      <br />
-      Book at maisonceleste.fr
-    </p>
-  </div>,
-];
+/* The demo pages this component shipped with (a restaurant menu, in its own
+   greens and greys) were removed: this book always receives real pages, and
+   their raw colour values broke the one-place-for-colour rule of spec 0001. */
+const DEFAULT_PAGES: ReactNode[] = [];
