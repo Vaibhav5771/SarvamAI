@@ -79,6 +79,16 @@ CREATE TABLE IF NOT EXISTS reading_progress (
     PRIMARY KEY (user_id, book_id)
 );
 
+CREATE TABLE IF NOT EXISTS kept_books (
+    user_id    TEXT NOT NULL REFERENCES users(clerk_user_id),
+    title      TEXT NOT NULL,
+    author     TEXT NOT NULL,
+    on_shelf   INTEGER NOT NULL DEFAULT 0,
+    favourite  INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, title, author)
+);
+
 CREATE TABLE IF NOT EXISTS audio (
     hash          TEXT PRIMARY KEY,
     text          TEXT NOT NULL,
@@ -133,5 +143,5 @@ def _add_missing_columns(conn: sqlite3.Connection) -> None:
 
 TABLES = (
     "users", "books", "pages", "chunks", "vectors",
-    "turns", "memory", "reading_progress", "audio", "usage_log",
+    "turns", "memory", "reading_progress", "kept_books", "audio", "usage_log",
 )

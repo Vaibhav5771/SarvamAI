@@ -1,6 +1,7 @@
 "use client";
 
 import hall from "../../data/interior.json" with { type: "json" };
+import type { Reading } from "../OpenBookScene/OpenBookScene";
 import { useInteriorTextures } from "./assets";
 import { GenreCabinet } from "./GenreCabinet";
 import { Grounds } from "./Grounds";
@@ -11,13 +12,21 @@ export type InteriorSceneProps = {
   /** the cabinet the reader chose last, and which of its doors they opened */
   chosen: string | null;
   door: number | null;
+  /** they stand before that door; the book they point at there, and the one they took out */
+  reading: boolean;
+  pointed: number | null;
+  book: number | null;
+  /** what is printed in it, and how its pages are turned */
+  open: Reading;
   onHover: (id: string | null) => void;
   onSelect: (id: string, door: number) => void;
+  onPoint: (book: number | null) => void;
+  onPick: (book: number) => void;
 };
 
 /** Scene 3 is scene 2's lobby, with its shelves made into one cabinet per genre in data/interior.json. It stands
     in scene 1's building and is drawn from the start, so the room seen through the glass is the room entered. */
-export function InteriorScene({ highlighted, chosen, door, onHover, onSelect }: InteriorSceneProps) {
+export function InteriorScene({ highlighted, chosen, door, reading, pointed, book, open, onHover, onSelect, onPoint, onPick }: InteriorSceneProps) {
   const textures = useInteriorTextures();
   return (
     <>
@@ -31,8 +40,14 @@ export function InteriorScene({ highlighted, chosen, door, onHover, onSelect }: 
           highlighted={highlighted === genre.id}
           role={chosen === null ? null : chosen === genre.id ? "chosen" : "other"}
           door={chosen === genre.id ? door : null}
+          reading={chosen === genre.id && reading}
+          pointed={chosen === genre.id ? pointed : null}
+          book={chosen === genre.id ? book : null}
+          open={open}
           onHover={onHover}
           onSelect={onSelect}
+          onPoint={onPoint}
+          onPick={onPick}
         />
       ))}
     </>

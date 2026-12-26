@@ -1,31 +1,23 @@
 "use client";
 
 import { useThree } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import * as THREE from "three";
 
-import type { Genre } from "../../CameraController/hall";
-import books from "../../data/books.json";
-import spines from "../../data/spines.json";
+import type { Book } from "./books";
 
 const ROW = 64; // pixels across one spine
 const LONG = 512; // and along it
 const COLUMNS = 2;
 
-type Spine = { x: number; z: number; w: number; h: number; front: number; dark: boolean; title: string; author: string };
-
-/** The longest titles go on the tallest books. */
-function printed(id: Genre["id"]): Spine[] {
-  const key = id as keyof typeof books;
-  const names = [...books[key]].sort((a, b) => b.join().length - a.join().length);
-  return [...spines[key]]
-    .sort((a, b) => b[3] - a[3])
-    .slice(0, names.length)
-    .map(([x, z, w, h, front, dark], i) => ({ x, z, w, h, front, dark: !!dark, title: names[i][0], author: names[i][1] }));
+/** Where a book's strip lies on the sheet: its start, and its size along and across the spine. */
+export function cellOf(id: number, count: number) {
+  const rows = Math.ceil(count / COLUMNS);
+  return { u: (id % COLUMNS) / COLUMNS, v: 1 - Math.floor(id / COLUMNS) / rows, du: 1 / COLUMNS, dv: 1 / rows };
 }
 
 /** Every spine's lettering on one sheet, a strip each. */
-function paint(texture: THREE.CanvasTexture<HTMLCanvasElement>, list: Spine[], family: string) {
+function paint(texture: THREE.CanvasTexture<HTMLCanvasElement>, list: Book[], family: string) {
   const c = texture.image.getContext("2d");
   if (!c) return;
   c.clearRect(0, 0, texture.image.width, texture.image.height);
@@ -53,21 +45,26 @@ function paint(texture: THREE.CanvasTexture<HTMLCanvasElement>, list: Spine[], f
   texture.needsUpdate = true;
 }
 
+/** Six corners to a title: fold away those of one book, or of none. */
+function leaveOut(geometry: THREE.BufferGeometry, id: number | null) {
+  const index = geometry.index!;
+  for (let i = 0; i < index.count; i++) index.setX(i, Math.floor(i / 6) * 4 + (Math.floor(i / 6) === id ? 0 : [0, 1, 2, 0, 2, 3][i % 6]));
+  index.needsUpdate = true;
+}
+
 /** Titles and authors on a cabinet's wider spines, reading downward: one sheet and one mesh for all of them.
-    Which spines, and where they stand, comes from the bake (data/spines.json). */
-export function SpineTitles({ genre, material }: { genre: Genre; material: THREE.MeshBasicMaterial }) {
+    Which spines, and where they stand, comes from the bake (data/spines.json). `out` is the book taken from its row, which carries its own title. */
+export function SpineTitles({ list, out, material }: { list: Book[]; out: number | null; material: THREE.MeshBasicMaterial }) {
   const invalidate = useThree((s) => s.invalidate);
-  const list = useMemo(() => printed(genre.id), [genre.id]);
 
   const geometry = useMemo(() => {
-    const rows = Math.ceil(list.length / COLUMNS);
     const [position, uv, index]: number[][] = [[], [], []];
-    list.forEach(({ x, z, w, h, front }, i) => {
-      const [u, v] = [(i % COLUMNS) / COLUMNS, 1 - Math.floor(i / COLUMNS) / rows];
+    list.forEach(({ x, y, w, h, front }, i) => {
+      const { u, v, du, dv } = cellOf(i, list.length);
       // from the top of the spine to its foot is from the start of the strip to its end
       for (const [sx, sy] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
-        position.push(x + (sx * w) / 2, z + sy * h, front + 0.0014);
-        uv.push(u + (1 - sy) / COLUMNS, v - (sx < 0 ? 1 : 0) / rows);
+        position.push(x + (sx * w) / 2, y + sy * h, front + 0.0014);
+        uv.push(u + (1 - sy) * du, v - (sx < 0 ? dv : 0));
       }
       index.push(...[0, 1, 2, 0, 2, 3].map((k) => i * 4 + k));
     });
@@ -76,6 +73,12 @@ export function SpineTitles({ genre, material }: { genre: Genre; material: THREE
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     return g.setIndex(index);
   }, [list]);
+
+  useLayoutEffect(() => {
+    if (out === null) return;
+    leaveOut(geometry, out);
+    return () => leaveOut(geometry, null);
+  }, [geometry, out]);
 
   const texture = useMemo(() => {
     const canvas = document.createElement("canvas");

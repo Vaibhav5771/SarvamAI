@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef } from "react";
 
@@ -9,8 +10,12 @@ import { Wordmark } from "@/components/editorial/Editorial";
 import { cn } from "@/lib/utils";
 
 import hall from "../data/interior.json" with { type: "json" };
+import type { OpenBook } from "./BookControls";
 
-const PILL =
+/* The lists of books are of no use at the login page, so they come when a door opens. */
+const BookControls = dynamic(() => import("./BookControls"), { ssr: false });
+
+export const PILL =
   "pointer-events-auto inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-background/65 px-4 text-sm whitespace-nowrap outline-none backdrop-blur-sm " +
   "transition-colors duration-[var(--duration-fast)] hover:bg-background/85 focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -22,14 +27,22 @@ type Props = {
   door: number | null;
   arrived: boolean;
   hint: boolean;
+  /** they stand before the open door and may take a book */
+  reading: boolean;
+  /** the book in their hands, by its id in books.ts */
+  book: number | null;
   onHover: (id: string | null) => void;
   onChoose: (id: string | null) => void;
   onOpen: (door: number) => void;
+  onPoint: (book: number | null) => void;
+  onPick: (book: number) => void;
+  onPutBack: () => void;
+  open: OpenBook;
 };
 
 /** What lies over the hall. Every cabinet in the picture is also a button in the bar, so the
     hall can be used without a pointer or without seeing it. */
-export function HallControls({ state, at, door, arrived, hint, onHover, onChoose, onOpen }: Props) {
+export function HallControls({ state, at, door, arrived, hint, reading, book, onHover, onChoose, onOpen, onPoint, onPick, onPutBack, open }: Props) {
   const genre = hall.genres.find((g) => g.id === at);
   const label = genre?.label;
   const genres = useRef<HTMLUListElement>(null);
@@ -43,11 +56,13 @@ export function HallControls({ state, at, door, arrived, hint, onHover, onChoose
   useEffect(() => {
     if (at === null) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) goBack();
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (book !== null) onPutBack(); // first the book, then the way back
+      else goBack();
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [at, goBack]);
+  }, [at, book, goBack, onPutBack]);
 
   return (
     <main className="dark pointer-events-none fixed inset-0 z-20 flex animate-in flex-col justify-between overflow-hidden text-foreground duration-700 select-none fade-in-0 motion-reduce:animate-none">
@@ -90,6 +105,7 @@ export function HallControls({ state, at, door, arrived, hint, onHover, onChoose
                 ))}
               </div>
             )}
+            {genre && door !== null && reading && <BookControls key={`${genre.id}-${door}`} genre={genre} door={door} book={book} onPoint={onPoint} onPick={onPick} onPutBack={onPutBack} {...open} />}
             {label && (
               <button type="button" onClick={goBack} className={cn(PILL, "animate-in gap-2 md:absolute md:top-20 md:left-7 duration-300 fade-in-0 motion-reduce:animate-none")}>
                 <ArrowLeft aria-hidden className="size-4" />

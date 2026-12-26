@@ -3,6 +3,7 @@ import * as THREE from "three";
 import hall from "../../data/interior.json" with { type: "json" };
 import { bakedMaterial, floorShadow, paneMaterial, type Room } from "../../materials/baked";
 import type { InteriorTextures } from "./assets";
+import { clothTile, paperTile } from "./bookModel";
 
 const { x, z, floor, ceiling } = hall.room;
 /** The hall as a box, and where tools/library-model/interior.py stood to photograph it ("around"). */
@@ -46,6 +47,38 @@ export function hallLooks(t: InteriorTextures): Record<string, THREE.Material> {
   };
 }
 
+const foil = () => new THREE.MeshBasicMaterial({ color: "#b9a88e", transparent: true, depthWrite: false });
+
+let tiles: { cloth: THREE.Texture; paper: THREE.Texture } | null = null;
+
+/** The looks of a book out of its row. They are its own, so the cabinet behind it can dim without it. */
+export function bookLooks(t: InteriorTextures) {
+  const { make } = maker(t);
+  tiles ??= { cloth: clothTile(), paper: paperTile() };
+  // the tints give back what the tiles take
+  const cloth = make({ map: tiles.cloth, color: [1.18, 1.18, 1.18], roughness: 0.72, light: "vertex" });
+  const paper = make({ map: tiles.paper, color: [1.33, 1.33, 1.33], roughness: 0.95, light: "vertex" });
+  const [spine, cover] = [foil(), foil()];
+  const plain = [cloth, paper, spine, cover].map((m) => ({ m, color: m.color.clone() }));
+  return {
+    cloth, paper, spine, cover,
+    /** Turn its lamps up or down; `stamped` is how far the print on its cover shows. */
+    set(level: number, stamped: number) {
+      for (const { m, color } of plain) m.color.copy(color).multiplyScalar(level);
+      cover.opacity = stamped;
+    },
+    /** The sheet all the titles of its cabinet are painted on. */
+    share(sheet: THREE.Texture | null) {
+      if (!spine.map) spine.needsUpdate = true;
+      spine.map = sheet;
+    },
+    stamp(sheet: THREE.Texture) {
+      if (!cover.map) cover.needsUpdate = true;
+      cover.map = sheet;
+    },
+  };
+}
+
 /** The looks of one cabinet: its own copies, so it can brighten or dim alone, and its own painted back. */
 export function cabinetLooks(t: InteriorTextures, back: string) {
   const { make, walnut, metal } = maker(t);
@@ -60,7 +93,7 @@ export function cabinetLooks(t: InteriorTextures, back: string) {
     door: make({ ...metal, light: "vertex" }),
     pane: paneMaterial(t.around, hall.roomViewMax, room),
     shadow: floorShadow(),
-    title: new THREE.MeshBasicMaterial({ color: "#b9a88e", transparent: true, depthWrite: false }),
+    title: foil(),
     sign: signMaterial(1.05, 0.92, 0.74),
   };
 }

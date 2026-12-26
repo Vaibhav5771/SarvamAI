@@ -20,6 +20,8 @@ export type InteriorCameraProps = {
   door: number | null;
   /** counts the reader's choices: a new number sets out again, even to the same place */
   trip: number;
+  /** the reader's eyes are on the book in their hands, so they don't look around */
+  still: boolean;
   onArrive: () => void;
   /** the reader turned their head themselves */
   onLook: () => void;
@@ -27,15 +29,15 @@ export type InteriorCameraProps = {
 
 /** The reader's own eyes in the lobby: walks to a cabinet, and looks around by dragging or with the arrow keys.
     It takes over exactly where AnimationController's walk through the doors ends, so nothing jumps. */
-export function InteriorCamera({ target, door, trip, onArrive, onLook }: InteriorCameraProps) {
+export function InteriorCamera({ target, door, trip, still, onArrive, onLook }: InteriorCameraProps) {
   const get = useThree((s) => s.get);
   // Plain numbers, so GSAP can tween them.
   const pose = useRef({ x: hall.stand.x, z: hall.stand.z, yaw: 0, pitch: 0, gait: 0, steps: 0 });
   const walking = useRef(false);
   const last = useRef<Genre | null>(null);
-  const told = useRef({ onArrive, onLook });
+  const told = useRef({ still, onArrive, onLook });
   useLayoutEffect(() => {
-    told.current = { onArrive, onLook };
+    told.current = { still, onArrive, onLook };
   });
 
   useLayoutEffect(() => {
@@ -108,7 +110,7 @@ export function InteriorCamera({ target, door, trip, onArrive, onLook }: Interio
 
     const turn = (yaw: number, pitch: number) => {
       const p = pose.current;
-      if (walking.current) return;
+      if (walking.current || told.current.still) return;
       if (!turning?.parent) Object.assign(want, { yaw: p.yaw, pitch: p.pitch }); // at rest: start from where the head is
       want.yaw += yaw;
       want.pitch = MathUtils.clamp(want.pitch + pitch, -MAX_TILT, MAX_TILT);

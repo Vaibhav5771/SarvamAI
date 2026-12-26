@@ -25,7 +25,7 @@ function Drawn({ onDrawn }: { onDrawn: () => void }) {
 /** Sharp on small screens, but never more than about four million pixels to redraw. */
 const sharpness = (small: boolean) => Math.min(small ? 2 : 1.75, Math.sqrt(4e6 / (innerWidth * innerHeight)));
 
-type Props = InteriorCameraProps &
+type Props = Omit<InteriorCameraProps, "still"> &
   Omit<InteriorSceneProps, "chosen" | "door"> & {
     /** the reader is in the hall, not at the login page or walking up to the doors */
     inside: boolean;
@@ -34,7 +34,7 @@ type Props = InteriorCameraProps &
   };
 
 /** The whole library, grounds and hall together. Only the camera's owner changes at the doors. */
-export default function LibraryCanvas({ inside, onDrawn, onLost, target, trip, onArrive, onLook, highlighted, door, onHover, onSelect }: Props) {
+export default function LibraryCanvas({ inside, onDrawn, onLost, target, trip, onArrive, onLook, highlighted, door, reading, pointed, book, open, onHover, onSelect, onPoint, onPick }: Props) {
   const small = Math.min(screen.width, screen.height) < 700;
   const [max, setMax] = useState(() => sharpness(small));
   useEffect(() => {
@@ -60,8 +60,20 @@ export default function LibraryCanvas({ inside, onDrawn, onLost, target, trip, o
       {!inside && <ExteriorCamera />}
       <Suspense fallback={null}>
         <ExteriorScene detail={small ? "low" : "high"} />
-        <InteriorScene highlighted={highlighted} chosen={target?.id ?? null} door={door} onHover={onHover} onSelect={onSelect} />
-        {inside ? <InteriorCamera target={target} door={door} trip={trip} onArrive={onArrive} onLook={onLook} /> : <EntranceStage />}
+        <InteriorScene
+          highlighted={highlighted}
+          chosen={target?.id ?? null}
+          door={door}
+          reading={reading}
+          pointed={pointed}
+          book={book}
+          open={open}
+          onHover={onHover}
+          onSelect={onSelect}
+          onPoint={onPoint}
+          onPick={onPick}
+        />
+        {inside ? <InteriorCamera still={book !== null} target={target} door={door} trip={trip} onArrive={onArrive} onLook={onLook} /> : <EntranceStage />}
         <Drawn onDrawn={onDrawn} />
       </Suspense>
     </Canvas>

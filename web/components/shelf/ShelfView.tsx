@@ -4,6 +4,7 @@ import { TextLink } from "@/components/auth/fields";
 import { cn } from "@/lib/utils";
 
 import { BookCard, BookCardSkeleton } from "./BookCard";
+import { KeptList } from "./KeptList";
 import { HeroSkeleton, LeftOffHero } from "./LeftOffHero";
 import { ShelfNotice } from "./ShelfNotice";
 import { UnderstoodList } from "./UnderstoodList";
@@ -78,6 +79,7 @@ export function ShelfView() {
         <main>
           <LeftOffHero hero={state.hero} />
           <ShelfSection books={state.books} partialFailure={state.partialFailure} onRetry={retry} />
+          <KeptList container={CONTAINER} />
           <UnderstoodList facts={state.facts} anyTurns={state.anyTurns} container={CONTAINER} />
           <footer className={CONTAINER}>
             <div className="flex justify-between border-t border-border py-5 font-serif text-[0.8125rem] text-muted-foreground">
