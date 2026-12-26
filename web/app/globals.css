@@ -216,3 +216,267 @@
 @utility book-shadow-lift {
   box-shadow: 0 2px 4px oklch(0 0 0 / 30%), 0 18px 32px -10px oklch(0 0 0 / 60%);
 }
+
+/* The library behind the login pages (features/library3d). The still picture is
+   the background; the live canvas fades in over it. */
+:root {
+  /* the library card, in the building's own materials */
+  --brick: oklch(0.45 0.115 36);
+  --brick-deep: oklch(0.34 0.09 34);
+  --brass: oklch(0.7 0.075 82);
+  --brass-deep: oklch(0.52 0.06 78);
+  --card-ink: oklch(0.27 0.03 45);
+  --card-ink-soft: oklch(0.47 0.03 50);
+  /* Google's mark, as its sign-in buttons are meant to show it */
+  --google-blue: #4285f4;
+  --google-green: #34a853;
+  --google-yellow: #fbbc05;
+  --google-red: #ea4335;
+}
+@layer components {
+  .library-backdrop {
+    position: fixed;
+    inset: 0 0 auto;
+    height: 100lvh;
+    overflow: hidden;
+    pointer-events: none;
+    background: oklch(0.3 0.03 40) url("/library/exterior/poster-tall.webp") 50% 0 / cover no-repeat;
+  }
+  .library-canvas {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.9s ease;
+  }
+  [data-drawn="true"] > .library-canvas { opacity: 1; }
+
+  @media (min-width: 520px) { .library-backdrop { background-image: url("/library/exterior/poster-tablet.webp"); } }
+
+  /* --- the registration desk: solid in the middle, glass around it ------------
+     Narrow: the desk starts just below the door, where frameExterior() puts the
+     ground, and the card hangs small over the picture. */
+  .card-panel {
+    --hair: oklch(1 0 0 / 26%);
+    --pane: oklch(0.2 0.02 50 / 16%);
+    position: relative;
+    flex: 1;
+    min-height: 100dvh;
+    padding-top: min(40.5vw + 10.5rem, 45lvh);
+    overflow-x: clip; /* the card swings past the edge of a phone */
+  }
+  .card-grid { display: grid; animation: page-in-right var(--duration-slow) var(--ease-reader) both; }
+  .card-column { position: absolute; top: calc(-1 * min(40.5vw + 10.5rem, 45lvh)); right: 0.75rem; width: 7.75rem; z-index: 1; }
+  .card-foot {
+    padding: 1.25rem 1.5rem 2rem;
+    background: oklch(0.16 0.008 70 / 78%);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .card-foot:empty { display: none; }
+  .card-close {
+    position: absolute;
+    top: calc(1rem - min(40.5vw + 10.5rem, 45lvh));
+    left: 1rem;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    background: oklch(0.16 0.008 70 / 62%);
+    transition: background-color var(--duration-fast);
+  }
+  .card-close:hover { background: oklch(0.16 0.008 70 / 85%); }
+  .card-ledger {
+    --background: var(--paper);
+    --foreground: var(--paper-foreground);
+    --card: oklch(0.985 0.008 85);
+    --muted: oklch(0.25 0.015 60 / 12%);
+    --muted-foreground: oklch(0.46 0.014 65);
+    --border: oklch(0.25 0.015 60 / 22%);
+    --input: oklch(0.25 0.015 60 / 48%);
+    --primary: oklch(0.23 0.014 60);
+    --primary-foreground: var(--paper);
+    --ring: var(--paper-foreground);
+    --destructive: oklch(0.49 0.19 27);
+    --radius: 0rem;
+    position: relative;
+    min-width: 0;
+    padding: 2.5rem max(clamp(1.25rem, 7vw, 3rem), (100% - 26rem) / 2) 2.25rem;
+    background: var(--background);
+    color: var(--foreground);
+    color-scheme: light;
+  }
+  @media (max-height: 480px) { .card-panel { padding-top: 1rem; } .card-column { top: -1rem; } .card-close { top: 0; } }
+
+  .language-choice {
+    display: grid;
+    place-items: center;
+    height: 2.75rem;
+    border: 1px solid var(--input);
+    background: var(--card);
+    font-family: var(--font-indic), var(--font-sans);
+    font-size: 0.9375rem;
+    cursor: pointer;
+    transition: background-color var(--duration-fast), color var(--duration-fast);
+  }
+  .language-choice:hover { background: var(--muted); }
+  .language-choice:has(:checked) { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .language-choice:has(:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+  .rack-row { position: relative; display: flex; border: 1px solid var(--border); background: var(--card); transition: border-color var(--duration-fast); }
+  .rack-row:hover { border-color: var(--input); }
+  .rack-pick { display: flex; flex: 1; min-width: 0; align-items: center; gap: 0.875rem; padding: 0.75rem 0.875rem; cursor: pointer; font-size: 0.9rem; }
+  .rack-pick:focus-visible, .rack-forget:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .rack-photo {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--brick);
+    color: var(--paper);
+    font-family: var(--font-serif);
+  }
+  .rack-forget { display: grid; flex: none; place-items: center; width: 2.75rem; color: var(--muted-foreground); cursor: pointer; }
+  .rack-forget:hover { color: var(--foreground); background: var(--muted); }
+
+  /* --- the library card and its strap ---------------------------------------- */
+  .hanging-hook { position: relative; display: flex; justify-content: center; }
+  .hanging-arm { display: flex; width: 100%; flex-direction: column; align-items: center; transform-origin: 50% 0; will-change: transform; }
+  .hanging-strap {
+    display: grid;
+    width: 15%;
+    height: var(--strap, 2.25rem);
+    place-items: end center;
+    overflow: hidden;
+    padding-bottom: 0.6rem;
+    background: linear-gradient(90deg, var(--brick-deep), var(--brick) 28%, var(--brick) 72%, var(--brick-deep));
+    color: var(--paper);
+    font-family: var(--font-serif);
+    font-size: clamp(0.5rem, 0.9vw, 0.8125rem);
+    letter-spacing: 0.08em;
+    box-shadow: 0 10px 22px -8px oklch(0 0 0 / 50%);
+  }
+  .hanging-strap > span { writing-mode: vertical-rl; }
+  .hanging-clip { width: 17%; margin-top: -2px; fill: none; stroke: var(--brass); stroke-width: 3.2; stroke-linejoin: round; filter: drop-shadow(0 2px 2px oklch(0 0 0 / 45%)); }
+  .hanging-clip path { fill: none; }
+  .hanging-card { width: 100%; margin-top: -9%; transform-origin: 50% 4%; will-change: transform; }
+  .hanging-card[data-takeable="true"] { cursor: grab; touch-action: none; user-select: none; }
+  .hanging-card[data-takeable="true"]:active { cursor: grabbing; }
+
+  .library-card {
+    container-type: inline-size;
+    position: relative;
+    overflow: hidden;
+    border-radius: 7% / 4.6%;
+    background: var(--brick);
+    color: var(--paper);
+    box-shadow: 0 26px 50px -18px oklch(0 0 0 / 65%), 0 3px 8px oklch(0 0 0 / 30%), inset 0 1px 0 oklch(1 0 0 / 22%);
+  }
+  .card-slot { position: absolute; top: 3cqw; left: 50%; width: 19cqw; height: 4.4cqw; translate: -50% 0; border-radius: 99px; background: oklch(0.14 0.02 40 / 80%); box-shadow: 0 0 0 1.2cqw var(--brass-deep); }
+  .card-head { padding: 13cqw 7cqw 5cqw; text-align: center; }
+  .card-brand { font-family: var(--font-serif); font-size: 11.5cqw; line-height: 1; letter-spacing: -0.02em; }
+  .card-brand span { font-family: var(--font-indic); font-size: 7.4cqw; opacity: 0.86; }
+  .card-kind { margin-top: 2.6cqw; font-size: 4.7cqw; letter-spacing: 0.1em; opacity: 0.92; }
+  .card-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4cqw; margin: 0 4.5cqw; padding: 6cqw 6cqw 6.5cqw; border-radius: 4cqw; background: var(--paper); color: var(--card-ink); }
+  .card-label { font-size: 4.3cqw; line-height: 1.35; color: var(--card-ink-soft); }
+  .card-photo { display: grid; flex: none; place-items: center; width: 19cqw; height: 19cqw; overflow: hidden; border-radius: 99px; background: oklch(0.45 0.115 36 / 14%); color: var(--brick); font-family: var(--font-serif); font-size: 8.4cqw; }
+  .card-name { font-family: var(--font-serif), var(--font-indic); font-size: 7.4cqw; line-height: 1.25; letter-spacing: -0.01em; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .card-text { font-size: 5.3cqw; line-height: 1.45; }
+  .card-number { font-variant-numeric: tabular-nums; }
+  .card-language { font-family: var(--font-indic), var(--font-sans); font-size: 7cqw; line-height: 1.5; }
+  .card-blank { height: 5.6cqw; margin-bottom: 1.6cqw; border-bottom: 1px dashed oklch(0.27 0.03 45 / 45%); }
+  .card-stamp {
+    position: absolute;
+    right: 4cqw;
+    top: 38%;
+    padding: 1cqw 3.4cqw;
+    border: 0.9cqw solid var(--brick);
+    border-radius: 1.6cqw;
+    color: var(--brick);
+    font-family: var(--font-serif);
+    font-size: 8cqw;
+    font-weight: 600;
+    rotate: -14deg;
+    mix-blend-mode: multiply;
+    animation: card-stamp 0.32s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  }
+  .card-art { display: block; width: 88%; margin: 5cqw auto 0; fill: none; stroke: var(--brass); stroke-width: 1.3; opacity: 0.9; }
+
+  /* --- standing outside: two ways in ------------------------------------------ */
+  .arrival { position: relative; display: flex; flex: 1; min-height: 100dvh; flex-direction: column; justify-content: flex-end; }
+  .arrival-name { position: absolute; inset: 0 0 auto; padding: 1.25rem 1.25rem 3.5rem; background: linear-gradient(oklch(0.16 0.02 45 / 78%), oklch(0.16 0.02 45 / 55%) 55%, transparent); text-shadow: 0 1px 14px oklch(0 0 0 / 55%); }
+  .arrival-name p { margin-top: 0.35rem; font-family: var(--font-serif); font-size: 1rem; }
+  .arrival-name { --muted-foreground: var(--paper); }
+  .arrival-ways { display: flex; flex-direction: column; align-items: center; gap: 1.5rem; padding: 5rem 1.25rem 2.5rem; background: linear-gradient(to top, oklch(0.13 0.01 60 / 82%), oklch(0.13 0.01 60 / 58%) 62%, transparent); }
+  .arrival-ways nav { width: min(100%, 20.5rem); }
+  .way {
+    display: grid;
+    flex: 1 1 0;
+    align-content: start;
+    justify-items: center;
+    padding: 1.375rem 0.75rem 1.25rem;
+    border: 1px solid oklch(1 0 0 / 30%);
+    background: oklch(0.16 0.008 70 / 66%);
+    backdrop-filter: blur(12px) saturate(1.3);
+    text-align: center;
+    transition: background-color var(--duration-base), color var(--duration-base), translate var(--duration-base) var(--ease-reader);
+  }
+  .way:hover, .way:focus-visible { background: var(--paper); color: var(--paper-foreground); translate: 0 -4px; }
+  .way:focus-visible { outline: 2px solid var(--paper); outline-offset: 4px; }
+  .way-icon svg { width: 2.75rem; height: 2.75rem; margin-bottom: 0.625rem; }
+  .way-name { font-family: var(--font-serif); font-size: 1.375rem; line-height: 1.25; }
+  .way-note { margin-top: 0.15rem; font-size: 0.8125rem; }
+  .arrival-guest { font-size: 0.8125rem; text-align: center; text-wrap: balance; }
+
+  /* Keep in step with isWide() and the panel width in CameraController/framing.ts. */
+  @media (min-width: 1024px) and (min-aspect-ratio: 9/8), (min-width: 700px) and (min-aspect-ratio: 5/4) {
+    .library-backdrop { background-image: url("/library/exterior/poster-wide.webp"); background-position: 45% 100%; }
+    .card-panel { flex: none; align-self: flex-end; padding: 0; overflow: visible; }
+    .card-grid {
+      --main: clamp(21rem, 27vw, 26rem);
+      --side: clamp(12.5rem, 17.2vw, 16rem);
+      --edge: clamp(0.75rem, 2.5vw, 3rem);
+      position: relative;
+      min-height: 100dvh;
+      grid-template: minmax(2rem, 1fr) auto minmax(5.5rem, 1fr) / var(--side) var(--main) var(--edge);
+    }
+    .card-grid[data-side="right"] { grid-template-columns: var(--edge) var(--main) var(--side); }
+    /* the glass panes, and the hairlines that run on past the desk */
+    .card-grid::before, .card-grid::after { content: ""; pointer-events: none; }
+    .card-grid::before { grid-area: 1 / 1 / 4 / 4; border-left: 1px solid var(--hair); background: var(--pane); }
+    .card-grid::after { grid-area: 1 / 2 / 4 / 3; border-inline: 1px solid var(--hair); }
+    .card-ledger { grid-area: 2 / 2; box-shadow: 0 0 70px 6px oklch(0 0 0 / 34%); padding: clamp(1.75rem, 4.5vh, 3.25rem) clamp(1.75rem, 3.2vw, 3.25rem); }
+    .card-ledger::before { content: ""; position: absolute; inset-block: -1px; left: calc(-1 * var(--before)); right: calc(-1 * var(--after)); border-block: 1px solid var(--hair); z-index: -1; }
+    .card-grid[data-side="left"] { --before: var(--side); --after: var(--edge); }
+    .card-grid[data-side="right"] { --before: var(--edge); --after: var(--side); }
+    .card-column { position: relative; grid-area: 1 / 1 / 4 / 2; top: 0; right: auto; width: auto; padding-inline: clamp(0.75rem, 1.4vw, 1.5rem); --strap: clamp(3rem, 19vh, 12rem); }
+    .card-grid[data-side="right"] .card-column { grid-area: 1 / 3 / 4 / 4; }
+    .card-foot { grid-area: 3 / 2; align-self: end; margin-inline: 1px; padding: 0.875rem 1.5rem; }
+    .card-close { top: 0.875rem; right: 0.875rem; left: auto; }
+    .card-grid[data-side="right"] .card-close { right: auto; left: calc(var(--edge) + var(--main) - 3.625rem); }
+    .arrival { justify-content: center; }
+    .arrival-name { padding: 2rem 2.25rem; background: none; }
+    .arrival-name p { font-size: 1.125rem; }
+    .arrival-ways { align-self: flex-end; padding: 2.5rem clamp(2rem, 5vw, 6rem); background: none; }
+    .arrival-ways nav { width: 23rem; }
+    .way { padding-block: 2rem 1.75rem; }
+    .way-icon svg { width: 3.5rem; height: 3.5rem; margin-bottom: 0.875rem; }
+    .arrival-guest { width: 100%; padding: 0.7rem 1rem; background: oklch(0.16 0.008 70 / 72%); }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .way, .card-foot, .arrival-guest, .card-close { background: var(--background); backdrop-filter: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card-grid, .card-stamp { animation: none; }
+  }
+}
+@keyframes card-stamp {
+  from { opacity: 0; scale: 1.7; }
+  to { opacity: 1; scale: 1; }
+}

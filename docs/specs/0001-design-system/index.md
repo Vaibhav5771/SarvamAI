@@ -241,6 +241,8 @@ The ordering is the point. P4 builds the reader core and P6 and P7 build the voi
 
 - `--citation` is the single token allowed to carry full chroma amber. No other element may.
 - The `partial` chip is the one place an amber hue appears outside the citation, desaturated and at chip size only.
+- The library scene behind the sign-in and sign-up pages (`web/features/library3d`) has warm lit windows and a golden sky. It is a picture, not interface, and no citation appears on those pages, so the two never compete. The form there sits on `.glass-card`, which lightens `--muted-foreground`, `--destructive` and the borders to stay readable over it. Added 2026-12-26.
+- The same holds for the lobby, where a signed-in reader stands at `/library`: the lit signs, lamps and highlighted cabinet are part of the picture. Its controls are neutral pills on `--background`, and no citation appears there.
 - Inside the book panel, the focus ring uses `--paper-foreground` rather than `--ring`, because a bright neutral ring is invisible on a light surface.
 - The `--chart-1` through `--chart-5` tokens stay as shipped and unused. This product renders no charts, and removing them risks breaking a shadcn component that references them.
 

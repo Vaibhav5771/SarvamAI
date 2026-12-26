@@ -9,9 +9,9 @@ const isAuthPage = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)"]);
 export default clerkMiddleware(async (auth, req) => {
   const { userId } = await auth();
 
-  // "/" has no page of its own: send readers to their shelf, everyone else to sign in.
-  if (req.nextUrl.pathname === "/") {
-    return NextResponse.redirect(new URL(userId ? "/shelf" : "/sign-in", req.url));
+  // "/" is the arrival page, outside the library door. Readers already inside go to their shelf.
+  if (userId && req.nextUrl.pathname === "/") {
+    return NextResponse.redirect(new URL("/shelf", req.url));
   }
   // A signed-in reader on an auth page would hit "session already exists".
   if (userId && isAuthPage(req)) {
@@ -24,7 +24,7 @@ export default clerkMiddleware(async (auth, req) => {
 
 export const config = {
   matcher: [
-    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|glb)).*)",
     "/(api|trpc)(.*)",
   ],
 };

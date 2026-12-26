@@ -1,0 +1,69 @@
+"use client";
+
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Suspense, useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+
+import { EntranceStage } from "../AnimationController/EntranceStage";
+import { ExteriorCamera } from "../CameraController/ExteriorCamera";
+import { EYE } from "../CameraController/framing";
+import { InteriorCamera, type InteriorCameraProps } from "../CameraController/InteriorCamera";
+import { ExteriorScene } from "../scenes/ExteriorScene/ExteriorScene";
+import { InteriorScene, type InteriorSceneProps } from "../scenes/InteriorScene/InteriorScene";
+
+/** Tells the page once the finished scene has really been drawn. */
+function Drawn({ onDrawn }: { onDrawn: () => void }) {
+  const frames = useRef(0);
+  useFrame(({ invalidate }) => {
+    if (frames.current > 2) return;
+    if (++frames.current === 3) onDrawn();
+    else invalidate();
+  });
+  return null;
+}
+
+/** Sharp on small screens, but never more than about four million pixels to redraw. */
+const sharpness = (small: boolean) => Math.min(small ? 2 : 1.75, Math.sqrt(4e6 / (innerWidth * innerHeight)));
+
+type Props = InteriorCameraProps &
+  Omit<InteriorSceneProps, "chosen" | "door"> & {
+    /** the reader is in the hall, not at the login page or walking up to the doors */
+    inside: boolean;
+    onDrawn: () => void;
+    onLost: () => void;
+  };
+
+/** The whole library, grounds and hall together. Only the camera's owner changes at the doors. */
+export default function LibraryCanvas({ inside, onDrawn, onLost, target, trip, onArrive, onLook, highlighted, door, onHover, onSelect }: Props) {
+  const small = Math.min(screen.width, screen.height) < 700;
+  const [max, setMax] = useState(() => sharpness(small));
+  useEffect(() => {
+    const onResize = () => setMax(sharpness(small));
+    addEventListener("resize", onResize);
+    return () => removeEventListener("resize", onResize);
+  }, [small]);
+  return (
+    <Canvas
+      frameloop="demand"
+      dpr={[Math.min(1, max), max]}
+      gl={{ antialias: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true, toneMapping: THREE.ACESFilmicToneMapping }}
+      camera={{ position: [EYE.x, EYE.y, EYE.z] }}
+      onCreated={({ gl, invalidate }) => {
+        gl.toneMappingExposure = 0.92;
+        gl.domElement.addEventListener("webglcontextlost", onLost);
+        gl.domElement.addEventListener("webglcontextrestored", () => {
+          invalidate();
+          onDrawn();
+        });
+      }}
+    >
+      {!inside && <ExteriorCamera />}
+      <Suspense fallback={null}>
+        <ExteriorScene detail={small ? "low" : "high"} />
+        <InteriorScene highlighted={highlighted} chosen={target?.id ?? null} door={door} onHover={onHover} onSelect={onSelect} />
+        {inside ? <InteriorCamera target={target} door={door} trip={trip} onArrive={onArrive} onLook={onLook} /> : <EntranceStage />}
+        <Drawn onDrawn={onDrawn} />
+      </Suspense>
+    </Canvas>
+  );
+}

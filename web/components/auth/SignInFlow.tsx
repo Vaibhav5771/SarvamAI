@@ -2,14 +2,15 @@
 
 import { useSignIn } from "@clerk/nextjs";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type FormEvent, type Ref } from "react";
 
-import { DemoAccess } from "./DemoAccess";
+import type { SavedCard } from "./card/savedCards";
 import {
   Button,
   Divider,
   ErrorText,
   GoogleMark,
+  KeepCard,
   OtpInput,
   PasswordField,
   ResendRow,
@@ -24,17 +25,40 @@ import { AFTER_AUTH_PATH, useAfterAuth } from "./useAfterAuth";
 
 type StepName = "form" | "trust" | "forgot" | "reset" | "oauth" | "done";
 
-export function SignInFlow() {
+/** What pulling the card off its hook does. */
+export type Taking = { take: () => void };
+
+type Props = {
+  /** a card from the rack: the reader is known, only the proof is missing */
+  card?: SavedCard;
+  ref?: Ref<Taking>;
+  /** hears the email as it is typed, to write it on the hanging card */
+  onEmail?: (email: string) => void;
+  /** the way back to the rack, when there is one */
+  onBack?: () => void;
+};
+
+export function SignInFlow({ card, ref, onEmail, onBack }: Props) {
   const { signIn, errors, fetchStatus } = useSignIn();
   const afterAuth = useAfterAuth();
   const busy = fetchStatus === "fetching";
 
   const [step, setStep] = useState<StepName>("form");
   const [dir, setDir] = useState<"left" | "right">("right");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(card?.email ?? "");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Next keeps this page, hidden, after the reader moves on. Come back to an empty form.
+  useLayoutEffect(
+    () => () => {
+      setStep("form");
+      setPassword("");
+      setCode("");
+    },
+    [],
+  );
 
   const go = (next: StepName, d: "left" | "right" = "right") => {
     setDir(d);
@@ -47,7 +71,11 @@ export function SignInFlow() {
 
   async function finish() {
     go("done");
-    await signIn.finalize({ navigate: afterAuth });
+    const { error } = await signIn.finalize({ navigate: afterAuth });
+    if (error) {
+      go("form", "left");
+      setNotice(friendly(error));
+    }
   }
 
   /** After the password: done, or Clerk wants a code for this new device. */
@@ -108,6 +136,23 @@ export function SignInFlow() {
     }
   }
 
+  const form = useRef<HTMLFormElement>(null);
+  function take() {
+    if (step !== "form" || busy) return;
+    if (card?.method === "google") void onGoogle();
+    else if (password) form.current?.requestSubmit();
+    else form.current?.querySelector<HTMLInputElement>("input[name=password]")?.focus();
+  }
+  useImperativeHandle(ref, () => ({ take }));
+
+  const backToRack = onBack && (
+    <p className="mt-5 text-center text-[0.84rem]">
+      <TextLink onClick={onBack} disabled={busy}>
+        Choose another card
+      </TextLink>
+    </p>
+  );
+
   function startOver() {
     signIn.reset();
     go("form", "left");
@@ -115,15 +160,59 @@ export function SignInFlow() {
 
   return (
     <div aria-live="polite">
-      {step === "form" && (
+      {step === "form" && card && (
+        <Step stepKey="card" dir={dir}>
+          <StepHeading
+            title={`Welcome back, ${card.name.split(/\s+/)[0]}`}
+            sub={card.method === "google" ? `Google will ask which account. Choose ${card.email}.` : "Your card is on the hook. Your password takes it down."}
+          />
+          {card.method === "google" ? (
+            <div className="flex flex-col gap-4">
+              <ErrorText message={notice ?? globalError} />
+              <Button type="button" onClick={onGoogle} busy={busy}>
+                <GoogleMark />
+                Take my card with Google
+              </Button>
+            </div>
+          ) : (
+            <form ref={form} onSubmit={onPassword} className="flex flex-col gap-4" noValidate>
+              {/* Tells password managers whose password this is. */}
+              <input type="email" name="email" autoComplete="username" value={email} readOnly tabIndex={-1} aria-hidden className="sr-only" />
+              <PasswordField
+                label="Password"
+                name="password"
+                autoComplete="current-password"
+                autoFocus
+                required
+                value={password}
+                onValue={setPassword}
+                disabled={busy}
+                error={friendly(errors.fields.password)}
+                aside={
+                  <TextLink onClick={() => go("forgot")} disabled={busy} className="text-[0.8125rem]">
+                    Forgot password
+                  </TextLink>
+                }
+              />
+              <ErrorText message={notice ?? friendly(errors.fields.identifier) ?? globalError} />
+              <Button type="submit" busy={busy} busyLabel="Checking your card…">
+                Take my card
+              </Button>
+            </form>
+          )}
+          {backToRack}
+        </Step>
+      )}
+
+      {step === "form" && !card && (
         <Step stepKey="form" dir={dir}>
-          <StepHeading title="Welcome back to your books" sub="Return to your shelf and pick up where you paused." />
+          <StepHeading title="Welcome back to your books" sub="Log in and your card will hang here next time." />
           <Button variant="oauth" type="button" onClick={onGoogle} disabled={busy}>
             <GoogleMark />
             Continue with Google
           </Button>
           <Divider />
-          <form onSubmit={onPassword} className="flex flex-col gap-4" noValidate>
+          <form ref={form} onSubmit={onPassword} className="flex flex-col gap-4" noValidate>
             <TextField
               label="Email"
               type="email"
@@ -132,7 +221,10 @@ export function SignInFlow() {
               placeholder="reader@example.com"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                onEmail?.(e.target.value);
+              }}
               disabled={busy}
               error={friendly(errors.fields.identifier)}
             />
@@ -151,18 +243,19 @@ export function SignInFlow() {
                 </TextLink>
               }
             />
+            <KeepCard />
             <ErrorText message={notice ?? globalError} />
-            <Button type="submit" busy={busy} busyLabel="Signing in…">
-              Sign in
+            <Button type="submit" busy={busy} busyLabel="Logging in…">
+              Log in
             </Button>
           </form>
           <p className="mt-5 flex flex-wrap items-center justify-between gap-2 text-[0.84rem] text-muted-foreground">
             New to Smriti?
             <Link href="/sign-up" className="text-foreground underline decoration-border underline-offset-[3px] hover:decoration-foreground">
-              Create an account
+              Get a library card
             </Link>
           </p>
-          <DemoAccess onSignedIn={() => go("done")} />
+          {backToRack}
         </Step>
       )}
 
@@ -252,7 +345,7 @@ export function SignInFlow() {
 
       {step === "done" && (
         <Step stepKey="done" dir={dir}>
-          <StepHeading title="Opening your shelf…" sub="Bringing back your books and what you've asked them." />
+          <StepHeading title="The door is opening…" sub="Bringing back your books and what you've asked them." />
           <StatusCard dot>Signed in.</StatusCard>
         </Step>
       )}

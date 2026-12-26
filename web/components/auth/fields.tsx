@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode
 
 import { cn } from "@/lib/utils";
 
+import { setKeepCard } from "./card/savedCards";
+
 /* Shared primitives for the auth screens. Every colour is a token from
    globals.css (spec 0001); nothing here carries a raw value. */
 
@@ -14,7 +16,7 @@ type FieldError = { code: string; message: string; longMessage?: string } | null
 const FRIENDLY: Record<string, string> = {
   form_password_incorrect: "That password doesn't match this email.",
   form_identifier_not_found: "We couldn't find an account with that email.",
-  form_identifier_exists: "An account with this email already exists. Sign in instead.",
+  form_identifier_exists: "An account with this email already exists. Log in instead.",
   form_code_incorrect: "That code doesn't match. Check the most recent email.",
   verification_expired: "That code has expired. Send a new one.",
   form_password_pwned: "This password has appeared in a data breach. Choose another.",
@@ -279,11 +281,14 @@ export function Divider() {
   );
 }
 
-/** Monochrome mark: the brand-coloured Google logo would spend colour budget. */
+/** Google's mark in its own colours, as its sign-in buttons are meant to carry it. */
 export function GoogleMark() {
   return (
-    <svg aria-hidden viewBox="0 0 24 24" className="size-4" fill="currentColor">
-      <path d="M21.35 11.1H12v2.98h5.38c-.24 1.37-1.68 4.02-5.38 4.02-3.24 0-5.88-2.68-5.88-6s2.64-6 5.88-6c1.84 0 3.08.79 3.78 1.46l2.58-2.48C16.7 3.6 14.56 2.6 12 2.6 6.82 2.6 2.62 6.8 2.62 12S6.82 21.4 12 21.4c5.42 0 9-3.8 9-9.16 0-.62-.06-1.08-.15-1.54z" />
+    <svg aria-hidden viewBox="0 0 24 24" className="size-[1.125rem]">
+      <path fill="var(--google-blue)" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z" />
+      <path fill="var(--google-green)" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z" />
+      <path fill="var(--google-yellow)" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84z" />
+      <path fill="var(--google-red)" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A11 11 0 0 0 2.18 7.06L5.84 9.9C6.71 7.31 9.14 5.38 12 5.38z" />
     </svg>
   );
 }
@@ -307,9 +312,9 @@ export function Step({
 
 export function StepHeading({ title, sub }: { title: string; sub?: ReactNode }) {
   return (
-    <div className="mb-6">
-      <h1 className="font-serif text-[1.625rem] leading-tight font-normal tracking-[-0.015em]">{title}</h1>
-      {sub && <p className="mt-1.5 text-sm text-muted-foreground">{sub}</p>}
+    <div className="mb-7 text-center">
+      <h1 className="font-serif text-[clamp(1.75rem,2.5vw,2.25rem)] leading-[1.12] font-normal tracking-[-0.02em] text-balance [overflow-wrap:anywhere]">{title}</h1>
+      {sub && <p className="mt-2.5 text-sm text-pretty text-muted-foreground [overflow-wrap:anywhere]">{sub}</p>}
     </div>
   );
 }
@@ -370,5 +375,20 @@ export function ResendRow({
       </TextLink>
       <TextLink onClick={onBack}>{backLabel}</TextLink>
     </div>
+  );
+}
+
+/** Whether this computer should show the reader's card next time. */
+export function KeepCard() {
+  return (
+    <label className="flex cursor-pointer items-center gap-2.5 text-[0.8125rem] text-muted-foreground">
+      <input
+        type="checkbox"
+        defaultChecked
+        onChange={(e) => setKeepCard(e.target.checked)}
+        className="size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      />
+      Keep my card on this computer
+    </label>
   );
 }

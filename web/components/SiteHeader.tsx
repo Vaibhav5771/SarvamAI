@@ -10,11 +10,12 @@ import { AccountMenu } from "@/components/editorial/AccountMenu";
 // Auth pages, and the SSO hand-off between them, are full-bleed: they
 // carry their own wordmark, so the app header would only compete with it.
 // The reader carries its own masthead (book title, page, rails).
-const BARE_PREFIXES = ["/sign-in", "/sign-up", "/sso-callback", "/read"];
+// So does the reading hall.
+const BARE_PREFIXES = ["/sign-in", "/sign-up", "/sso-callback", "/read", "/library"];
 
 export function SiteHeader() {
   const pathname = usePathname();
-  if (BARE_PREFIXES.some((p) => pathname.startsWith(p))) return null;
+  if (pathname === "/" || BARE_PREFIXES.some((p) => pathname.startsWith(p))) return null;
 
   // The shelf sits on the dark shell, so its masthead does too. h-16 is kept
   // because the reader rails size themselves to calc(100dvh - 4rem).
@@ -30,7 +31,15 @@ export function SiteHeader() {
           <Wordmark className="hidden xs:flex" />
         </Link>
         <Show when="signed-in">
-          <AccountMenu />
+          <div className="flex items-center gap-5">
+            <Link
+              href="/library"
+              className="rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              Reading hall
+            </Link>
+            <AccountMenu />
+          </div>
         </Show>
       </header>
     );

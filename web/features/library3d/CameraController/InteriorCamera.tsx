@@ -1,0 +1,170 @@
+"use client";
+
+import { useFrame, useThree } from "@react-three/fiber";
+import { gsap } from "gsap";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { MathUtils, PerspectiveCamera, Vector2 } from "three";
+
+import hall from "../data/interior.json" with { type: "json" };
+import { doorSpot, entranceSpot, EYE_HEIGHT, type Genre, headingTo, lens, READING_TILT, shortWay, tiltAt, viewingSpot, walkBetween } from "./hall";
+
+const PACE = 2.4; // metres a second
+const CADENCE = 1.85; // footsteps a second
+const AHEAD = 1.2; // metres down the path where the eyes rest while walking
+const MAX_TILT = 0.62;
+
+export type InteriorCameraProps = {
+  /** the cabinet to walk to; null is the view from the entrance */
+  target: Genre | null;
+  /** the door of it they opened, counted from the left: they step up to it */
+  door: number | null;
+  /** counts the reader's choices: a new number sets out again, even to the same place */
+  trip: number;
+  onArrive: () => void;
+  /** the reader turned their head themselves */
+  onLook: () => void;
+};
+
+/** The reader's own eyes in the lobby: walks to a cabinet, and looks around by dragging or with the arrow keys.
+    It takes over exactly where AnimationController's walk through the doors ends, so nothing jumps. */
+export function InteriorCamera({ target, door, trip, onArrive, onLook }: InteriorCameraProps) {
+  const get = useThree((s) => s.get);
+  // Plain numbers, so GSAP can tween them.
+  const pose = useRef({ x: hall.stand.x, z: hall.stand.z, yaw: 0, pitch: 0, gait: 0, steps: 0 });
+  const walking = useRef(false);
+  const last = useRef<Genre | null>(null);
+  const told = useRef({ onArrive, onLook });
+  useLayoutEffect(() => {
+    told.current = { onArrive, onLook };
+  });
+
+  useLayoutEffect(() => {
+    const { camera, invalidate } = get();
+    if (!(camera instanceof PerspectiveCamera)) return;
+    camera.clearViewOffset(); // the login page slides its picture beside the form
+    camera.near = 0.1;
+    camera.far = 400;
+    camera.updateProjectionMatrix();
+    invalidate();
+  }, [get]);
+
+  useEffect(() => {
+    if (trip === 0) return told.current.onArrive(); // already standing at the entrance
+    const { size, invalidate } = get();
+    const aspect = size.width / size.height;
+    const p = pose.current;
+    const from = new Vector2(p.x, p.z);
+    const to = !target ? entranceSpot() : door === null ? viewingSpot(target, aspect) : doorSpot(target, door, aspect);
+    const path = walkBetween(from, to);
+    const length = path.getLength();
+    const seconds = MathUtils.clamp(length / PACE, 1.5, 6);
+    const startYaw = p.yaw;
+    const endYaw = shortWay(startYaw, MathUtils.degToRad(target?.facing ?? 0));
+    let wayYaw = startYaw;
+    // A step or two before the same cabinet is taken with the eyes on its shelves.
+    const stepping = target !== null && last.current === target && length < 3;
+    last.current = target;
+    const walk = { t: 0 };
+
+    gsap.killTweensOf(p); // a head still turning from the last drag
+    walking.current = true;
+    const tl = gsap
+      .timeline({
+        onUpdate: invalidate,
+        onComplete: () => {
+          walking.current = false;
+          told.current.onArrive();
+        },
+      })
+      .to(walk, {
+        t: 1,
+        duration: seconds,
+        ease: "power2.inOut",
+        onUpdate: () => {
+          const here = path.getPoint(walk.t);
+          p.x = here.x;
+          p.z = here.y;
+          // The eyes go where the feet go, and turn to the shelves on the way in.
+          const ahead = path.getPoint(Math.min(1, walk.t + AHEAD / length));
+          if (!stepping && ahead.distanceTo(here) > 0.3) wayYaw = shortWay(wayYaw, headingTo(here, ahead.x, ahead.y));
+          p.yaw = MathUtils.lerp(MathUtils.lerp(startYaw, wayYaw, MathUtils.smoothstep(walk.t, 0, 0.35)), endYaw, MathUtils.smoothstep(walk.t, stepping ? 0 : 0.45, 1));
+        },
+      })
+      .to(p, { pitch: !target ? 0 : door === null ? tiltAt(target, to, aspect) : READING_TILT, duration: seconds * 0.6, ease: "sine.inOut" }, 0)
+      .to(p, { steps: `+=${seconds * CADENCE}`, duration: seconds, ease: "none" }, 0)
+      .to(p, { gait: 1, duration: seconds * 0.3, ease: "sine.inOut" }, 0)
+      .to(p, { gait: 0, duration: seconds * 0.35, ease: "sine.inOut" }, seconds * 0.65);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) tl.progress(1);
+    invalidate();
+    return () => void tl.kill();
+  }, [get, target, door, trip]);
+
+  useEffect(() => {
+    const { gl, invalidate } = get();
+    const el = gl.domElement;
+    const want = { yaw: 0, pitch: 0 };
+    let last: { id: number; x: number; y: number } | null = null;
+    let turning: gsap.core.Tween | null = null;
+
+    const turn = (yaw: number, pitch: number) => {
+      const p = pose.current;
+      if (walking.current) return;
+      if (!turning?.parent) Object.assign(want, { yaw: p.yaw, pitch: p.pitch }); // at rest: start from where the head is
+      want.yaw += yaw;
+      want.pitch = MathUtils.clamp(want.pitch + pitch, -MAX_TILT, MAX_TILT);
+      turning = gsap.to(p, { ...want, duration: 0.55, ease: "power3.out", overwrite: true, onUpdate: invalidate });
+      told.current.onLook();
+    };
+    const down = (e: PointerEvent) => {
+      if (last || e.button !== 0) return;
+      last = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      el.setPointerCapture(e.pointerId);
+    };
+    const move = (e: PointerEvent) => {
+      if (last?.id !== e.pointerId) return;
+      const perPixel = MathUtils.degToRad(lens(el.clientWidth / el.clientHeight)) / el.clientHeight; // the picture stays under the finger
+      const [dx, dy] = [e.clientX - last.x, e.clientY - last.y];
+      if (dx || dy) turn(dx * perPixel, dy * perPixel);
+      last = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    };
+    const up = (e: PointerEvent) => {
+      if (last?.id === e.pointerId) last = null;
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return; // a menu may be using the arrows
+      const by = { ArrowLeft: [0.22, 0], ArrowRight: [-0.22, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[e.key];
+      if (!by) return;
+      e.preventDefault();
+      turn(by[0], by[1]);
+    };
+    el.style.touchAction = "none";
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    addEventListener("keydown", key);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      removeEventListener("keydown", key);
+    };
+  }, [get]);
+
+  useFrame(({ camera, size }) => {
+    if (!(camera instanceof PerspectiveCamera)) return;
+    const { x, z, yaw, pitch, gait, steps } = pose.current;
+    const foot = steps * Math.PI;
+    const sway = Math.sin(foot) * 0.018 * gait;
+    camera.position.set(x + Math.cos(yaw) * sway, EYE_HEIGHT - Math.cos(foot * 2) * 0.02 * gait, z - Math.sin(yaw) * sway);
+    camera.rotation.set(pitch, yaw, 0, "YXZ");
+    const fov = lens(size.width / size.height);
+    if (camera.fov !== fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+  });
+
+  return null;
+}
