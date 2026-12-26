@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { frontPages, wordsOf } from "./bookPages.ts";
 import { paginate, setLines, wrap } from "./typeset.ts";
 
 const measure = (t) => [...t].length * 10; // every letter 10 wide
@@ -41,4 +42,26 @@ test("more text later leaves the pages before it as they were", () => {
   const words = (n) => Array.from({ length: n }, (_, i) => `Paragraph ${i} says something of its own, and then it stops.`).join("\n\n");
   const [some, all] = [20, 40].map((n) => paginate(setLines(words(n), 300, measure, 40), 10));
   assert.deepEqual(all.slice(0, some.length - 1), some.slice(0, -1));
+});
+
+const front = (more) => frontPages({ title: "Emma", author: "Austen", genre: "Fiction", ...more }, 900, measure);
+
+test("a summary is printed with its date, and says who wrote it", () => {
+  const [, facts, about] = front({ summary: "A young woman arranges the lives of others.", published: "1815", textless: true, opening: "Emma Woodhouse, handsome." });
+  assert.deepEqual(facts.rows, [["Genre", "Fiction"], ["Dates from", "1815"]]);
+  assert.deepEqual(about.rows, [["Full text", "Not in Smriti yet"], ["Summary by", "Sarvam AI"]]);
+  assert.equal(about.quote, false);
+  assert.match(wordsOf(about), /^About This Book\. A young woman .* Summary by: Sarvam AI\.$/);
+});
+
+test("without a summary the book speaks for itself, and nothing unknown is named", () => {
+  const [, facts, about] = front({ opening: "Emma Woodhouse, handsome." });
+  assert.deepEqual([facts.rows, about.rows, about.quote], [[["Genre", "Fiction"]], [], true]);
+  assert.match(wordsOf(front({ missing: "Being written…" })[2]), /Being written…/);
+});
+
+test("however long the summary, the pages after it stay where they are", () => {
+  const long = "This sentence goes on about the book for some while. ".repeat(60);
+  for (const more of [{}, { missing: "Being written…" }, { summary: "Short." }, { summary: long }, { opening: long }]) assert.equal(front(more).length, 3);
+  assert.match(front({ summary: long })[2].lines.at(-1).text, /…$/);
 });

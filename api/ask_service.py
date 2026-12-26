@@ -163,7 +163,7 @@ def _speak(conn: sqlite3.Connection, turn_id: int, text: str, lang: str) -> dict
     }
 
 
-def _log_chat_usage(conn: sqlite3.Connection, chat_usage: ChatUsage, turn_id: int) -> None:
+def _log_chat_usage(conn: sqlite3.Connection, chat_usage: ChatUsage, turn_id: int | None = None) -> None:
     if chat_usage.cached_input_tokens:
         log_usage(
             conn, service="sarvam-105b-conversations", unit_type="cached_input_tokens",

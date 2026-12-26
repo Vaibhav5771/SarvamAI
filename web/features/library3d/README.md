@@ -52,7 +52,9 @@ a walk), `arrived`, `settled` (standing still before a door), `pointed` and `boo
 - `bookPages.ts` decides what is on each page (the first is a right-hand one), `typeset.ts` breaks the lines, `BookInformationSpread.ts`
   prints them on a canvas, and `press.ts` keeps the ten latest sheets.
 - Text comes from `GET /books/{id}/pages`, eight stored pages at a time. A printed page carries the stored numbers, as the reader and its answers do.
-- The API has no summaries or years. `BookRecord` has places for both, and the page shows them as soon as there is something to show.
+- The summary and the date come from Sarvam's model, asked each time a book is opened (`POST /notes`, `api/book_note.py`). The user decided
+  they are never stored, so any title works without data entry. The page says "Summary by Sarvam AI". What the model isn't sure of is left off.
+- The note arrives after the book is open, so "About This Book" is always exactly one page: the pages after it never move.
 - My Shelf and Favourite are the API's `/kept` (`api/kept_repo.py`), by title and author, as most of these books have no row in `books`.
 - Narrower than 768 px, or upright, one page fills the picture and a tap or swipe goes from page to page. The same words are in the page for a screen reader.
 
@@ -71,4 +73,5 @@ npm run build
 
 The first proves that no walk comes within half a metre of anything solid that no door touches a book,
 and that a book on its way out touches no door or shelf, and that no page or cover passes through another. If the build complains
-about `NODE_ENV`, unset it in that shell. The demo login is in `docs/demo-account.md`.
+about `NODE_ENV`, unset it in that shell. If every book says the records can't be reached, the API is not running, or its `WEB_ORIGIN`
+(`api/.env`) is not the address and port the page is open on. The demo login is in `docs/demo-account.md`.

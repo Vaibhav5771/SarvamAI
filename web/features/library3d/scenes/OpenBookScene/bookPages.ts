@@ -1,12 +1,13 @@
 import type { Book } from "../InteriorScene/books";
-import { type Line, paginate, setLines } from "./typeset";
+import { type Line, paginate, setLines } from "./typeset.ts";
 
 /** What the library knows about a book. Whatever is missing is left off the page. */
 export type BookRecord = {
   title: string;
   author: string;
   genre: string;
-  year?: number;
+  /** when it first appeared, in words: "1851", "c. 180 CE" */
+  published?: string;
   edition?: string;
   /** the reader's own bookmark, in words */
   status?: string;
@@ -15,6 +16,8 @@ export type BookRecord = {
   opening?: string;
   pages?: number;
   source?: string;
+  /** known for certain that Smriti has no text of it */
+  textless?: boolean;
   /** why there is no text to show, when there is none */
   missing?: string;
 };
@@ -23,7 +26,7 @@ export type BookRecord = {
 export type Printed =
   | { kind: "half"; record: BookRecord }
   | { kind: "facts"; record: BookRecord; rows: [string, string][] }
-  | { kind: "about"; record: BookRecord; heading: boolean; quote: boolean; lines: Line[]; rows: [string, string][]; folio: string }
+  | { kind: "about"; record: BookRecord; quote: boolean; lines: Line[]; rows: [string, string][] }
   | { kind: "text"; record: BookRecord; lines: Line[]; folio: string };
 
 /** Pixels of a printed page. Its width follows the book's. */
@@ -34,7 +37,6 @@ export const TYPE = { weight: 500, size: 33, lead: 49, top: 150, foot: 128, side
 export const FULL = Math.floor((PAGE_HEIGHT - TYPE.top - TYPE.foot) / TYPE.lead);
 const HEADING = 4; // lines the heading of "About This Book" takes
 
-const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"];
 const PER_HOUR = 60; // a page of the text is about 230 words, a minute's reading
 
 function hours(pages: number) {
@@ -43,26 +45,26 @@ function hours(pages: number) {
 }
 const known = (rows: [string, string | undefined][]) => rows.filter((r): r is [string, string] => !!r[1]);
 
-/** End a quotation early, and say so. */
+/** End a text early, and say so. */
 function cutShort(lines: Line[]): Line[] {
   const last = lines[lines.length - 1];
   return [...lines.slice(0, -1), { ...last, text: `${last.text.replace(/\s*\S*$/, "").replace(/[,;:.]$/, "")}…`, last: true }];
 }
 
-/** The pages the library adds in front: half title, facts, and "About This Book" over as many pages as it needs. */
+/** The pages the library adds in front: half title, facts, and "About This Book". Always three: a summary is written while
+    the reader already has the book open, and may not move the pages after it. */
 export function frontPages(record: BookRecord, width: number, measure: (t: string) => number): Printed[] {
-  const facts = known([["Genre", record.genre], ["Published", record.year?.toString()], ["Edition", record.edition], ["Reading", record.status]]);
-  const rows = known([["Length", record.pages ? `${record.pages} pages` : undefined], ["Reading time", record.pages ? hours(record.pages) : undefined], ["Text from", record.source]]);
+  const facts = known([["Genre", record.genre], ["Dates from", record.published], ["Edition", record.edition], ["Reading", record.status]]);
+  const rows = known([["Length", record.pages ? `${record.pages} pages` : undefined], ["Reading time", record.pages ? hours(record.pages) : undefined], ["Text from", record.source], ["Full text", record.textless ? "Not in Smriti yet" : undefined], ["Summary by", record.summary ? "Sarvam AI" : undefined]]);
   const quote = !record.summary && !!record.opening;
   const body = record.summary ?? record.opening ?? record.missing ?? "";
   const lines = setLines(body, width * (1 - 2 * TYPE.side), measure, TYPE.indent);
   const first = FULL - HEADING - (quote ? 2 : 0) - (rows.length ? rows.length * 1.35 + 1.5 : 0);
-  let about = paginate(lines, Math.floor(first), FULL);
-  if (quote && about.length > 1) about = [cutShort(about[0])]; // a few first sentences, not a second page of them
+  const about = paginate(lines, Math.floor(first));
   return [
     { kind: "half", record },
     { kind: "facts", record, rows: facts },
-    ...(about.length ? about : [[]]).map((l, i): Printed => ({ kind: "about", record, heading: i === 0, quote, lines: l, rows: i === 0 ? rows : [], folio: ROMAN[i + 2] ?? "" })),
+    { kind: "about", record, quote, lines: about.length > 1 ? cutShort(about[0]) : (about[0] ?? []), rows },
   ];
 }
 
@@ -101,7 +103,7 @@ export function wordsOf(page: Printed | undefined): string {
     case "facts":
       return `${page.record.title}, by ${page.record.author}. ${list(page.rows)}`;
     case "about":
-      return `${page.heading ? "About This Book. " : ""}${page.quote && page.heading ? "It begins: " : ""}${run(page.lines)} ${list(page.rows)}`;
+      return `About This Book. ${page.quote ? "It begins: " : ""}${run(page.lines)} ${list(page.rows)}`;
     case "text":
       return `Page ${page.folio}. ${run(page.lines)}`;
   }

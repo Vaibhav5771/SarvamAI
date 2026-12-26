@@ -7,7 +7,7 @@ import config
 import speech
 from ask_service import NOT_FOUND_ANSWERS
 from db import init_db
-from routes import ask, audio, books, history, kept, reply
+from routes import ask, audio, books, history, kept, notes, reply
 from seed import seed_if_empty
 
 
@@ -36,6 +36,7 @@ app.include_router(ask.router)
 app.include_router(reply.router)
 app.include_router(history.router)
 app.include_router(kept.router)
+app.include_router(notes.router)
 app.include_router(audio.router)
 
 

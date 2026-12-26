@@ -167,23 +167,21 @@ export function printPage(c: Ink, W: number, page: Printed | undefined, verso: b
     }
     case "about": {
       let y = TYPE.top;
-      if (page.heading) {
-        title(c, W, y - 14, "About This Book", 52, 80, family);
-        ornament(c, W / 2, y + 88, 90);
-        y += TYPE.lead * 3.4;
-        if (page.quote) {
-          c.font = `500 25px ${family}`;
-          c.letterSpacing = "4px";
-          c.fillStyle = SOFT;
-          c.textAlign = "center";
-          c.fillText("IT BEGINS", W / 2, y);
-          c.letterSpacing = "0px";
-          y += TYPE.lead * 1.3;
-        }
+      title(c, W, y - 14, "About This Book", 52, 80, family);
+      ornament(c, W / 2, y + 88, 90);
+      y += TYPE.lead * 3.4;
+      if (page.quote) {
+        c.font = `500 25px ${family}`;
+        c.letterSpacing = "4px";
+        c.fillStyle = SOFT;
+        c.textAlign = "center";
+        c.fillText("IT BEGINS", W / 2, y);
+        c.letterSpacing = "0px";
+        y += TYPE.lead * 1.3;
       }
       y = body(c, W, y, page.lines, family, page.quote);
       if (page.rows.length) table(c, W, Math.max(y + 44, H - 150 - page.rows.length * TYPE.lead * 1.35), page.rows, family);
-      folio(c, W, page.folio, family);
+      folio(c, W, "iii", family);
       return;
     }
     case "text":
