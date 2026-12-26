@@ -16,6 +16,8 @@ import type { Turner } from "./PageTurnController";
 export type Reading = {
   pages: Printed[];
   turner: RefObject<Turner | null>;
+  /** pixels of the picture's right side a panel covers */
+  aside: number;
   onTurned: (turned: number, focus: number) => void;
 };
 
@@ -49,7 +51,7 @@ export function OpenBookScene({ genre, book, count, row, looks, cabinet, lamps, 
   useEffect(() => () => held.dispose(), [held]);
   useEffect(() => () => slot.dispose(), [slot]);
 
-  const { pages, turner, onTurned } = reading;
+  const { pages, turner, aside, onTurned } = reading;
   useImperativeHandle(turner, () => held.turner, [held]);
   useLayoutEffect(() => held.tell(onTurned, onHome), [held, onTurned, onHome]);
 
@@ -64,6 +66,7 @@ export function OpenBookScene({ genre, book, count, row, looks, cabinet, lamps, 
   useEffect(() => held.setType(getComputedStyle(document.documentElement).getPropertyValue("--font-literata").trim() || "serif"), [held]);
   useLayoutEffect(() => held.go(stage), [held, stage]);
   useEffect(() => held.setPages(pages), [held, pages, stage]);
+  useEffect(() => held.setAside(aside), [held, aside]);
   useEffect(() => {
     const id = requestAnimationFrame(() => held.refit()); // once the camera has taken the new shape
     return () => cancelAnimationFrame(id);

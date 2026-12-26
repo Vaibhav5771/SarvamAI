@@ -27,7 +27,8 @@ export class BookInHand {
   readonly group = new THREE.Group();
   readonly rig: BookRig;
   readonly turner: PageTurnController;
-  private pull = { ...onShelf(), glow: 1 };
+  private pull = { ...onShelf(), glow: 1, aside: 0 };
+  private panel = 0;
   private eye: Pose = { position: new THREE.Vector3(0, 1.6, 2), quaternion: new THREE.Quaternion() };
   private hands: Hands | null = null;
   private timeline: gsap.core.Timeline | null = null;
@@ -80,7 +81,17 @@ export class BookInHand {
     cabinet.updateWorldMatrix(true, false);
     const turned = cabinet.getWorldQuaternion(new THREE.Quaternion()).invert();
     this.eye = { position: cabinet.worldToLocal(camera.position.clone()), quaternion: turned.multiply(camera.quaternion) };
-    this.hands = inHands(this.book, this.eye, camera.fov, size.width, size.height);
+    this.hands = inHands(this.book, this.eye, camera.fov, size.width, size.height, this.panel);
+  }
+
+  /** A panel covers this many pixels on the right: make room for it, or take the middle again. */
+  setAside(pixels: number) {
+    if (!pixels && !this.pull.aside) return;
+    if (pixels) this.panel = pixels;
+    if (this.stage === "hands") this.look();
+    gsap.killTweensOf(this.pull, "aside");
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    gsap.to(this.pull, { aside: pixels ? 1 : 0, duration: still ? 0 : 0.9, ease: "power2.inOut", overwrite: false, onUpdate: this.draw });
   }
 
   /** The window has a new shape. */
@@ -192,6 +203,7 @@ export class BookInHand {
   }
 
   dispose() {
+    gsap.killTweensOf(this.pull);
     this.timeline?.kill();
     this.turner.dispose();
     this.rig.dispose();

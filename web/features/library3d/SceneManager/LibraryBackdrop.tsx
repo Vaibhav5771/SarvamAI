@@ -7,10 +7,13 @@ import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useRef, u
 import { cn } from "@/lib/utils";
 
 import { entrance } from "../AnimationController/entrance";
+import type { Listening } from "../CameraController/InteriorCamera";
 import hall from "../data/interior.json" with { type: "json" };
+import { DESK } from "../scenes/AudiobookScene/screen";
 import type { Printed } from "../scenes/OpenBookScene/bookPages";
 import type { Turner } from "../scenes/OpenBookScene/PageTurnController";
 import { HallControls } from "./HallControls";
+import { PANEL, usePanelFits } from "./panel";
 
 const LibraryCanvas = dynamic(() => import("./LibraryCanvas"), { ssr: false });
 
@@ -56,6 +59,9 @@ function Backdrop() {
   const [book, setBook] = useState<number | null>(null);
   const [pages, setPages] = useState<Printed[]>([]);
   const [spread, setSpread] = useState({ turned: 0, focus: 0 });
+  const [atBook, setAtBook] = useState(false); // settled down to read the book in hand
+  const [listening, setListening] = useState<Listening>(null);
+  const fits = usePanelFits();
   const turner = useRef<Turner | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [looked, setLooked] = useState(false);
@@ -90,6 +96,7 @@ function Backdrop() {
       setPointed(null);
       setBook(null);
       setHovered(null);
+      setListening(null);
     },
     [inside],
   );
@@ -131,12 +138,26 @@ function Backdrop() {
   // A click on a cabinet brings the reader to it; once there, a click opens the door it lands on.
   const onSelect = useCallback(
     (id: string, at: number) => {
-      if (book !== null) setBook(null); // a click past the book in hand puts it back
+      if (listening) return; // they are sitting down
+      if (id === DESK && id === target && book === null) {
+        if (arrived) setListening("in");
+      } else if (book !== null) setBook(null); // a click past the book in hand puts it back
       else if (id !== target) walkTo(id);
       else if (arrived) openDoor(at);
     },
-    [target, arrived, book, walkTo, openDoor],
+    [target, arrived, book, listening, walkTo, openDoor],
   );
+  const onListen = useCallback(() => {
+    setHovered(null);
+    setListening("in");
+  }, []);
+  const onWorn = useCallback(() => setListening("on"), []);
+  const onLeave = useCallback(() => setListening((l) => l && "out"), []);
+  // Up from the chair, they walk away from it.
+  const onStood = useCallback(() => {
+    setListening(null);
+    walkTo(null);
+  }, [walkTo]);
   const onPick = useCallback((id: number) => {
     setPointed(null);
     setPages([]);
@@ -146,13 +167,14 @@ function Backdrop() {
   const onPutBack = useCallback(() => setBook(null), []);
   const onTurned = useCallback((turned: number, focus: number) => setSpread({ turned, focus }), []);
   const onStep = useCallback((way: 1 | -1) => turner.current?.step(way), []);
+  const onGo = useCallback((page: number) => turner.current?.goTo(page), []);
   const onArrive = useCallback(() => {
     setArrived(true);
     setSettled(true);
   }, []);
   const onLook = useCallback(() => setLooked(true), []);
 
-  const highlighted = inside && hovered !== target && book === null ? hovered : null;
+  const highlighted = inside && !listening && (hovered !== target || (hovered === DESK && arrived)) && book === null ? hovered : null;
   const reading = settled && door !== null && book === null;
 
   return (
@@ -169,13 +191,18 @@ function Backdrop() {
               <LibraryCanvas
                 inside={inside}
                 target={hall.genres.find((g) => g.id === target) ?? null}
+                desk={target === DESK}
+                atDesk={target === DESK && arrived}
+                listening={listening}
+                onWorn={onWorn}
+                onStood={onStood}
                 trip={trip}
                 highlighted={highlighted}
                 door={door}
                 reading={reading}
                 pointed={pointed}
                 book={book}
-                open={{ pages, turner, onTurned }}
+                open={{ pages, turner, aside: atBook && fits ? PANEL : 0, onTurned }}
                 onHover={setHovered}
                 onSelect={onSelect}
                 onPoint={setPointed}
@@ -198,13 +225,17 @@ function Backdrop() {
           hint={!looked && trip === 0}
           reading={settled && door !== null}
           book={book}
+          listening={listening}
+          onListen={onListen}
+          onLeave={onLeave}
           onHover={setHovered}
           onChoose={walkTo}
           onOpen={openDoor}
           onPoint={setPointed}
           onPick={onPick}
           onPutBack={onPutBack}
-          open={{ ...spread, onPages: setPages, onStep }}
+          atBook={atBook}
+          open={{ ...spread, onPages: setPages, onStep, onGo, onReading: setAtBook }}
         />
       )}
     </>

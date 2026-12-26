@@ -236,3 +236,111 @@ def test_tts_speaks_the_answer_only_never_a_quote(tmp_path, monkeypatch):
     ask_service.handle_ask(conn, user_id="u1", book_id=book_id, question="q", at_page=1, selected_text=None)
 
     assert "The answer." in spoken and "p1 text" not in spoken
+
+
+def test_a_follow_up_is_searched_and_judged_with_the_last_exchange(tmp_path, monkeypatch):
+    conn = init_db(tmp_path / "app.db")
+    book_id = _seed(conn)
+    _patch_common(monkeypatch)
+    seen = {}
+    monkeypatch.setattr(ask_service, "embed_query", lambda text: (seen.update(search=text), ([0.1] * 768, 5))[1])
+    monkeypatch.setattr(ask_service, "check_groundedness", lambda q, excerpts: (seen.update(gate=q), (0.9, 5))[1])
+    monkeypatch.setattr(
+        ask_service, "generate_answer",
+        lambda *a, **kw: (seen.update(kw), GeneratedAnswer("a", ["p1 text"], "q?", False, ChatUsage(9, 0, 1)))[1],
+    )
+
+    ask_service.handle_ask(
+        conn, user_id="u1", book_id=book_id, question="why is that?", at_page=1, selected_text=None,
+        earlier=("what is virtue?", "It is reason."),
+    )
+
+    assert "what is virtue?" in seen["search"] and "why is that?" in seen["search"]
+    assert "It is reason." in seen["gate"]
+    assert seen["earlier"] == ("what is virtue?", "It is reason.")
+
+
+def test_a_whole_book_question_skips_the_gate_and_answers_from_more_pages(tmp_path, monkeypatch):
+    conn = init_db(tmp_path / "app.db")
+    book_id = _seed(conn)
+    _patch_common(monkeypatch, gate_prob=0.1)
+    looked, seen = [], []
+    monkeypatch.setattr(ask_service, "retrieve_top_k", lambda conn, book_id, vec, k=3: (looked.append(k), [1, 2])[1])
+    monkeypatch.setattr(ask_service, "check_groundedness", lambda *a: (_ for _ in ()).throw(AssertionError("no gate")))
+    _stub_answer(monkeypatch, ["p1 text"], seen=seen)
+
+    result = ask_service.handle_ask(
+        conn, user_id="u1", book_id=book_id, question="most famous quote?", at_page=1, selected_text=None, whole=True,
+    )
+
+    assert result["grounding"] == "from_book"
+    assert looked == [ask_service.WHOLE_BOOK_PAGES] and seen[0]["whole"] is True
+
+
+def test_a_whole_book_answer_that_quotes_nothing_real_is_refused(tmp_path, monkeypatch):
+    conn = init_db(tmp_path / "app.db")
+    book_id = _seed(conn)
+    _patch_common(monkeypatch)
+    _stub_answer(monkeypatch, ["the ends justify the means"])
+
+    result = ask_service.handle_ask(
+        conn, user_id="u1", book_id=book_id, question="most famous quote?", at_page=1, selected_text=None, whole=True,
+    )
+
+    assert result["grounding"] == "not_found" and result["citations"] == []
+
+
+def test_a_chosen_passage_is_always_judged_by_the_gate(tmp_path, monkeypatch):
+    conn = init_db(tmp_path / "app.db")
+    book_id = _seed(conn)
+    _patch_common(monkeypatch, gate_prob=0.1)
+
+    result = ask_service.handle_ask(
+        conn, user_id="u1", book_id=book_id, question="summarise it", at_page=1, selected_text="p1", whole=True,
+    )
+
+    assert result["grounding"] == "not_found"
+
+
+def test_a_question_while_listening_is_about_the_page_being_read_out(tmp_path, monkeypatch):
+    conn = init_db(tmp_path / "app.db")
+    book_id = _seed(conn)
+    _patch_common(monkeypatch)
+    seen = {}
+    monkeypatch.setattr(ask_service, "check_groundedness", lambda q, excerpts: (seen.update(gate=q, judged=excerpts), (0.9, 5))[1])
+    monkeypatch.setattr(
+        ask_service, "generate_answer",
+        lambda title, excerpts, question, **kw: (seen.update(pages=[e["page_no"] for e in excerpts], posed=question), GeneratedAnswer("A.", ["p3 text"], "", False, ChatUsage(1, 0, 1)))[1],
+    )
+    ask = dict(user_id="u1", book_id=book_id, question="what does he mean by that?", at_page=3, selected_text=None)
+
+    result = ask_service.handle_ask(conn, **ask, listening=True)
+    assert seen["pages"] == [3, 1] and seen["judged"][0] == "p3 text"  # as many pages as ever, this one first
+    assert seen["gate"] == ask["question"] and "page 3" in seen["posed"]
+    assert conn.execute("SELECT question FROM turns WHERE id = ?", (result["turn_id"],)).fetchone()[0] == ask["question"]
+
+    ask_service.handle_ask(conn, **ask)
+    assert seen["pages"] == [1, 2] and seen["posed"] == ask["question"]
+
+
+def test_a_question_about_the_passage_passes_a_doubtful_gate_only_while_listening(tmp_path, monkeypatch):
+    conn = init_db(tmp_path / "app.db")
+    book_id = _seed(conn)
+    _patch_common(monkeypatch, gate_prob=0.3)
+    judged = []
+    monkeypatch.setattr(ask_service, "is_about_passage", lambda q, passage: (judged.append(passage), (q != "off topic", 5))[1])
+    monkeypatch.setattr(ask_service, "generate_answer", lambda *a, **kw: GeneratedAnswer("A.", ["p3 text"], "", False, ChatUsage(1, 0, 1)))
+
+    def ask(question, listening):
+        return ask_service.handle_ask(
+            conn, user_id="u1", book_id=book_id, question=question, at_page=3, selected_text=None, listening=listening
+        )["grounding"]
+
+    assert ask("what does that mean?", True) == "from_book"
+    assert ask("off topic", True) == "not_found"
+    assert judged == ["p3 text", "p3 text"]
+    assert ask("what does that mean?", False) == "not_found" and len(judged) == 2
+
+    # let past on the passage alone, it must quote the book or say it doesn't know
+    monkeypatch.setattr(ask_service, "generate_answer", lambda *a, **kw: GeneratedAnswer("Made up.", ["not in the book"], "", False, ChatUsage(1, 0, 1)))
+    assert ask("what does that mean?", True) == "not_found"

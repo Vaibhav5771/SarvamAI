@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from auth import get_current_user_id
 from books_repo import get_book, get_pages, list_books
 from deps import get_db
+from narration import begins
 from progress_repo import get_progress, list_progress, save_progress
 from seed import import_gutenberg_book
 
@@ -26,6 +27,7 @@ def books_shelf(
             "title": b["title"],
             "source": b["source"],
             "n_pages": b["n_pages"],
+            "begins": begins(b["title"]),
             "progress": progress.get(b["id"]),
         }
         for b in list_books(db)

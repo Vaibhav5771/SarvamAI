@@ -31,7 +31,8 @@ function maker(t: InteriorTextures) {
 /** The room itself. The finishes are the lobby's, seen through the doors since scene 1. */
 export function hallLooks(t: InteriorTextures): Record<string, THREE.Material> {
   const { make, walnut, metal } = maker(t);
-  const wood = { color: [0.27, 0.135, 0.062] as [number, number, number], roughness: 0.5 };
+  // The bake knew it as one plain colour, which is this photograph's average (interior.py): near the listening desk its grain is seen.
+  const wood = { ...walnut, roughness: 0.46 };
   return {
     floor: make({ map: t.floor, normalMap: t.floorN, color: [1.39, 1.65, 2.06], roughness: 0.35, drift: 0.12 }),
     walnut: make(walnut),
@@ -95,6 +96,18 @@ export function cabinetLooks(t: InteriorTextures, back: string) {
     shadow: floorShadow(),
     title: foil(),
     sign: signMaterial(1.05, 0.92, 0.74),
+  };
+}
+
+/** What stands on the listening desk: made in the page, so its light is painted on its corners (AudiobookScene/models.ts). */
+export function deskLooks(t: InteriorTextures) {
+  const { make, walnut } = maker(t);
+  return {
+    walnut: make({ ...walnut, light: "vertex" }),
+    shell: make({ color: [0.05, 0.043, 0.038], roughness: 0.42, metalness: 0.1, light: "vertex" }),
+    leather: make({ color: [0.34, 0.17, 0.085], roughness: 0.7, light: "vertex" }),
+    brass: make({ color: [0.62, 0.44, 0.2], roughness: 0.28, metalness: 0.75, light: "vertex" }),
+    dark: make({ color: [0.014, 0.013, 0.012], roughness: 0.3, light: "vertex" }),
   };
 }
 

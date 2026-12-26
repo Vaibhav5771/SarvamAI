@@ -77,12 +77,12 @@ export class BookRig {
       if (!this.pages[k].map) this.pages[k].needsUpdate = true;
       this.pages[k].map = map;
     };
-    // `last` leaves going back as one show the first page in front and the last one behind.
+    // Leaves going over as one, up to `last`, show the first page of them in front and the last one behind.
     const bundle = last > 0;
     print("right", bundle ? 2 * last : 2 * (leaf === null ? turned : turned + 1));
     if (turned > 0) print("left", 2 * turned - 1);
     if (leaf === null) return;
-    print("recto", bundle ? 0 : 2 * turned);
+    print("recto", 2 * turned);
     print("verso", bundle ? 2 * last - 1 : 2 * turned + 1);
   }
 

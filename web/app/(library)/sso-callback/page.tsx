@@ -2,6 +2,7 @@
 
 import { HandleSSOCallback } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 import { HangingCard } from "@/components/auth/card/HangingCard";
 import { CardPanel } from "@/components/auth/CardPanel";
@@ -13,12 +14,19 @@ import { useAfterAuth } from "@/components/auth/useAfterAuth";
 export default function SsoCallbackPage() {
   const router = useRouter();
   const afterAuth = useAfterAuth();
+  const [done, setDone] = useState(false);
   return (
     <CardPanel side="right" card={<HangingCard face={{}} />}>
-      <StepHeading title="Checking your card…" sub="Finishing your Google sign-in." />
-      <StatusCard>Connecting your Google account…</StatusCard>
+      <StepHeading
+        title={done ? "Here is your card" : "Checking your card…"}
+        sub={done ? "It opens the library. Your books are waiting inside." : "Finishing your Google sign-in."}
+      />
+      <StatusCard dot={done}>{done ? "Signed in." : "Connecting your Google account…"}</StatusCard>
       <HandleSSOCallback
-        navigateToApp={afterAuth}
+        navigateToApp={(auth) => {
+          setDone(true);
+          return afterAuth(auth);
+        }}
         navigateToSignIn={() => router.push("/sign-in")}
         navigateToSignUp={() => router.push("/sign-up")}
       />

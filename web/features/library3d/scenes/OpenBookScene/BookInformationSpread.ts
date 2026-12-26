@@ -1,14 +1,14 @@
 import { stampCover } from "../InteriorScene/bookModel";
 import type { Book } from "../InteriorScene/books";
-import { PAGE_HEIGHT, type Printed, TYPE } from "./bookPages";
-import type { Line } from "./typeset";
+import { type Mark, PAGE_HEIGHT, type Printed, touches, TYPE } from "./bookPages";
+import { letters, type Line } from "./typeset";
 
 const INK = "#17100a";
 const SOFT = "#54432f";
 const RED = "#8a3324"; // the second ink of an old press, for small ornaments
 
 type Ink = CanvasRenderingContext2D;
-type Look = { family: string; /** the colour of its cloth */ cloth: string };
+type Look = { family: string; /** the colour of its cloth */ cloth: string; /** the wash behind a cited sentence, and the rule beside it */ amber: { wash: string; rule: string } };
 
 /** Ivory paper with a little life in it. `outer` is the side away from the gutter. */
 function paper(c: Ink, W: number, H: number, outer: "left" | "right") {
@@ -48,11 +48,35 @@ function folio(c: Ink, W: number, text: string, family: string) {
   c.fillText(text, W / 2, PAGE_HEIGHT - 66);
 }
 
+/** The amber of a cited sentence, behind the words it covers on one line. `xs` is where each word starts. */
+function light(c: Ink, y: number, line: Line, words: string[], xs: number[], marks: Mark[], amber: Look["amber"]) {
+  for (const m of marks) {
+    if (!touches(line, m)) continue;
+    let at = line.at ?? 0;
+    const lit = words.flatMap((w, i) => {
+      const from = at;
+      at += letters(w);
+      return at > m.from && from < m.to ? [i] : [];
+    });
+    if (!lit.length) continue;
+    const [first, last] = [lit[0], lit[lit.length - 1]];
+    const [x0, x1] = [xs[first] - 9, xs[last] + c.measureText(words[last]).width + 6];
+    c.globalAlpha = m.active ? 1 : 0.45;
+    c.fillStyle = amber.wash;
+    // Twice: this paper is yellow already, under a warm lamp.
+    for (let k = 0; k < 2; k++) c.fillRect(x0, y - TYPE.size * 1.02, x1 - x0, TYPE.lead * 0.96);
+    c.fillStyle = amber.rule;
+    c.fillRect(x0 - 5, y - TYPE.size * 1.02, 5, TYPE.lead * 0.96);
+    c.globalAlpha = 1;
+  }
+}
+
 /** Lines of text from `y` down, stretched to both margins as a printer would. */
-function body(c: Ink, W: number, y: number, lines: Line[], family: string, italic = false) {
+function body(c: Ink, W: number, y: number, lines: Line[], family: string, italic = false, marks: Mark[] = [], amber?: Look["amber"]) {
   const [x0, wide] = [W * TYPE.side, W * (1 - 2 * TYPE.side)];
   const font = `${italic ? "italic " : ""}${TYPE.weight} ${TYPE.size}px ${family}`;
-  for (const { text, head, first, last } of lines) {
+  for (const line of lines) {
+    const { text, head, first, last } = line;
     if (head) {
       c.font = `500 ${TYPE.size * 0.86}px ${family}`;
       c.letterSpacing = "3px";
@@ -68,15 +92,18 @@ function body(c: Ink, W: number, y: number, lines: Line[], family: string, itali
       const room = wide - (first ? TYPE.indent : 0);
       const words = text.split(" ");
       const own = c.measureText(text).width;
-      if (last || words.length < 3 || own < room * 0.6) c.fillText(text, x, y, room);
-      else {
-        const gap = (room - words.reduce((sum, w) => sum + c.measureText(w).width, 0)) / (words.length - 1);
-        let at = x;
-        for (const w of words) {
-          c.fillText(w, at, y);
-          at += c.measureText(w).width + gap;
-        }
-      }
+      const loose = last || words.length < 3 || own < room * 0.6;
+      const gap = loose ? c.measureText(" ").width : (room - words.reduce((sum, w) => sum + c.measureText(w).width, 0)) / (words.length - 1);
+      let at = x;
+      const xs = words.map((w) => {
+        const here = at;
+        at += c.measureText(w).width + gap;
+        return here;
+      });
+      if (amber) light(c, y, line, words, xs, marks, amber);
+      c.fillStyle = INK;
+      if (loose) c.fillText(text, x, y, room);
+      else words.forEach((w, i) => c.fillText(w, xs[i], y));
     }
     y += TYPE.lead;
   }
@@ -126,7 +153,7 @@ function title(c: Ink, W: number, y: number, text: string, size: number, room: n
 }
 
 /** The library's own two pages about a book, and the book's own text, set and printed on a page. */
-export function printPage(c: Ink, W: number, page: Printed | undefined, verso: boolean, book: Book, { family, cloth }: Look) {
+export function printPage(c: Ink, W: number, page: Printed | undefined, verso: boolean, book: Book, { family, cloth, amber }: Look) {
   const H = PAGE_HEIGHT;
   c.textBaseline = "alphabetic";
   paper(c, W, H, verso ? "left" : "right");
@@ -189,7 +216,7 @@ export function printPage(c: Ink, W: number, page: Printed | undefined, verso: b
       c.fillStyle = SOFT;
       c.textAlign = "center";
       c.fillText(verso ? record.author : record.title, W / 2, 84, W * 0.78);
-      body(c, W, TYPE.top + 12, page.lines, family);
+      body(c, W, TYPE.top + 12, page.lines, family, false, page.marks, amber);
       folio(c, W, page.folio, family);
   }
 }

@@ -1,7 +1,12 @@
 # 0003. The author's voice, with up to three highlighted quotes per reply
 
 **Date**: 2026-12-23
-**Status**: Proposed
+**Status**: Built, voice replaced
+
+> **26 Dec 2026**: the owner chose one voice for every book, Smriti, who speaks *about* the
+> author in the third person. That replaces AC-9 and the first person in the summary and
+> modes. Everything else here stands: quotes, highlights, `reading`, and the card as context
+> that is never a source of claims (`api/personas.py`).
 
 ## Summary
 

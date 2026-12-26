@@ -5,12 +5,12 @@ import { initials, languageOf, type CardFace } from "./cardFace";
 const DATE = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 /** A line of the card: what has been filled in, or a rule waiting for it. */
-function Line({ label, value, className, lang }: { label: string; value?: string; className?: string; lang?: string }) {
+function Line({ label, value, className, lang, fresh }: { label: string; value?: string; className?: string; lang?: string; fresh?: boolean }) {
   return (
     <div className="min-w-0">
       <p className="card-label">{label}</p>
       {value ? (
-        <p lang={lang} className={cn(className ?? "", className !== "card-name" && "truncate")} title={value}>
+        <p lang={lang} className={cn(className ?? "", className !== "card-name" && "truncate", fresh && "card-fresh")} title={value}>
           {value}
         </p>
       ) : (
@@ -20,8 +20,10 @@ function Line({ label, value, className, lang }: { label: string; value?: string
   );
 }
 
-/** The card's face. Everything is sized by its width, so it can hang large or small. */
-export function LibraryCard({ face, stamped }: { face: CardFace; stamped?: boolean }) {
+/** The card's face. Everything is sized by its width, so it can hang large or small.
+    On a `complete` card nothing waits to be written: a language never given is left off.
+    What is in `fresh` is being written just now, and is seen to be. */
+export function LibraryCard({ face, fresh, stamped, complete }: { face: CardFace; fresh?: CardFace; stamped?: boolean; complete?: boolean }) {
   const language = languageOf(face.language);
   return (
     <div className="library-card">
@@ -38,20 +40,24 @@ export function LibraryCard({ face, stamped }: { face: CardFace; stamped?: boole
           <span aria-hidden className="card-photo">
             {face.photo ? (
               // eslint-disable-next-line @next/next/no-img-element -- Clerk-hosted avatar, tiny
-              <img src={face.photo} alt="" className="size-full object-cover" draggable={false} />
+              <img src={face.photo} alt="" className={cn("size-full object-cover", fresh?.photo && "card-fresh-photo")} draggable={false} />
             ) : (
               face.name && initials(face.name)
             )}
           </span>
           <div className="min-w-0 flex-1">
-            <Line label="Reader" value={face.name} className="card-name" />
+            <Line label="Reader" value={face.name} className="card-name" fresh={!!fresh?.name} />
           </div>
         </div>
-        <Line label="Email" value={face.email} className="card-text" />
-        <Line label="I think in" value={language?.label} lang={language?.code} className="card-language" />
-        <div className="grid grid-cols-[1.25fr_1fr] gap-[4cqw]">
-          <Line label="Card no." value={face.number ?? "SM ••• •••"} className="card-text card-number" />
-          <Line label="Issued" value={face.issued ? DATE.format(new Date(face.issued)) : undefined} className="card-text" />
+        <Line label="Email" value={face.email} className="card-text" fresh={!!fresh?.email} />
+        <div>
+          <div className="card-optional" data-gone={!language && !!complete}>
+            <Line label="I think in" value={language?.label} lang={language?.code} className="card-language" fresh={!!fresh?.language} />
+          </div>
+          <div className="grid grid-cols-[1.25fr_1fr] gap-[4cqw]">
+            <Line label="Card no." value={face.number ?? "SM ••• •••"} className="card-text card-number" fresh={!!fresh?.number} />
+            <Line label="Issued" value={face.issued ? DATE.format(new Date(face.issued)) : undefined} className="card-text" fresh={!!fresh?.issued} />
+          </div>
         </div>
         {stamped && (
           <span aria-hidden className="card-stamp">

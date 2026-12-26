@@ -10,7 +10,9 @@ from score import generate_verdict, level_for, score_reply
 from turns_repo import set_turn_reply
 
 
-def handle_reply(conn: sqlite3.Connection, *, turn: sqlite3.Row, reply: str, lang: str) -> dict:
+def handle_reply(
+    conn: sqlite3.Connection, *, turn: sqlite3.Row, reply: str, lang: str, lazy: bool = False
+) -> dict:
     probability, depth, tokens = score_reply(
         idea=turn["answer"], question=turn["turn_back"], reply=reply
     )
@@ -41,5 +43,5 @@ def handle_reply(conn: sqlite3.Connection, *, turn: sqlite3.Row, reply: str, lan
         "verdict_text": verdict,
         "memory_delta": memory_delta,
         "due_at": None,  # P9
-        **_speak(conn, turn["id"], verdict, lang),
+        **_speak(conn, turn["id"], verdict, lang, lazy),
     }

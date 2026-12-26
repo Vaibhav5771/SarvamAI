@@ -142,7 +142,8 @@ def test_the_system_prompt_carries_persona_and_the_chosen_mode(monkeypatch):
 
     first, second = (c["messages"][0]["content"] for c in fake.chat.calls)
     assert "Marcus Aurelius" in first and "Politely disagree" in first
-    assert "the book itself" in second and "what you meant" in second  # neutral card, default mode
+    assert "You are Smriti" in first and "third person" in first
+    assert "told nothing" in second and "what the author means" in second  # neutral card, default mode
 
 
 def test_resolve_citations_locates_across_a_line_wrap_and_curly_quotes():
@@ -176,3 +177,30 @@ def test_resolve_citations_merges_overlaps_caps_at_three_and_keeps_reply_order()
     assert cites[0]["text"] == "Delta four."          # first in the reply
     assert cites[1]["text"] == "Alpha one. Beta two."  # absorbed "Beta two."
     assert cites[2]["text"] == "Gamma three."
+
+
+def test_the_last_exchange_goes_in_the_changing_tail_not_the_cached_prefix(monkeypatch):
+    body = json.dumps({"answer": "a", "quotes": ["b"], "reading": False})
+    fake = _FakeClient(_Response(body, _Usage(10, 5)))
+    monkeypatch.setattr(answer, "_get_client", lambda: fake)
+    excerpts = [{"page_no": 1, "source_page": "1", "text": "b"}]
+
+    answer.generate_answer("T", excerpts, "why?", earlier=("what is virtue?", "It is reason."))
+
+    system, user = (m["content"] for m in fake.chat.calls[0]["messages"])
+    assert "what is virtue?" in user and "It is reason." in user
+    assert "what is virtue?" not in system
+
+
+def test_only_a_whole_book_question_is_told_it_is_one(monkeypatch):
+    body = json.dumps({"answer": "a", "quotes": ["b"], "reading": False, "turn_back": "q"})
+    fake = _FakeClient(_Response(body, _Usage(1, 1)))
+    monkeypatch.setattr(answer, "_get_client", lambda: fake)
+    page = [{"page_no": 1, "source_page": "1", "text": "b"}]
+
+    answer.generate_answer("B", page, "most famous quote?", whole=True)
+    answer.generate_answer("B", page, "what is virtue?")
+
+    whole, usual = [c["messages"] for c in fake.chat.calls]
+    assert answer.WHOLE_BOOK_LINE in whole[1]["content"] and answer.WHOLE_BOOK_LINE not in usual[1]["content"]
+    assert whole[0] == usual[0]  # the cached part stays the same

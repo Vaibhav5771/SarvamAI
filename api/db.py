@@ -98,6 +98,14 @@ CREATE TABLE IF NOT EXISTS audio (
     created_at    TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS translations (
+    book_id INTEGER NOT NULL REFERENCES books(id),
+    page_no INTEGER NOT NULL,
+    lang    TEXT NOT NULL,
+    text    TEXT NOT NULL,
+    PRIMARY KEY (book_id, page_no, lang)
+);
+
 CREATE TABLE IF NOT EXISTS usage_log (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     service    TEXT NOT NULL,
@@ -143,5 +151,5 @@ def _add_missing_columns(conn: sqlite3.Connection) -> None:
 
 TABLES = (
     "users", "books", "pages", "chunks", "vectors",
-    "turns", "memory", "reading_progress", "kept_books", "audio", "usage_log",
+    "turns", "memory", "reading_progress", "kept_books", "translations", "audio", "usage_log",
 )

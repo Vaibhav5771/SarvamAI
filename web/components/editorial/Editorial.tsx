@@ -1,11 +1,9 @@
-import type { ReactNode } from "react";
-
 import type { Grounding } from "@/components/answer/AnswerCard";
 import { cn } from "@/lib/utils";
 
-/* Editorial primitives shared by the auth pages and the shelf: the
-   wordmark, the cited-sentence mark (the only amber, spec 0001), and the
-   grounding chips, which always carry an icon and text, never colour alone. */
+/* Editorial primitives shared by the auth pages and the hall: the wordmark,
+   and the grounding chips, which always carry an icon and text, never colour
+   alone. */
 
 export type { Grounding };
 
@@ -20,15 +18,6 @@ export function Wordmark({ size = "md", className = "" }: { size?: "sm" | "md"; 
         स्मृति
       </span>
     </div>
-  );
-}
-
-/** The sentence an answer came from: a wash plus a margin rule. */
-export function Cited({ children }: { children: ReactNode }) {
-  return (
-    <mark className="border-l-[3px] border-citation-rule bg-citation py-[0.12em] pr-[0.4em] pl-[0.55em] text-paper-foreground [box-decoration-break:clone]">
-      {children}
-    </mark>
   );
 }
 
@@ -57,38 +46,38 @@ function ShieldIcon() {
   );
 }
 
-const CHIP = "inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium";
+const CHIP = "inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium";
 
 /** Colour plus icon plus text, never colour alone. `label` overrides the
  *  wording for states that share a tone, such as the turn-back verdict. */
 export function GroundingChip({ grounding, label }: { grounding: Grounding; label?: string }) {
   if (grounding === "from_book")
     return (
-      <span className={`${CHIP} bg-grounded text-grounded-foreground`}>
+      <span className={`${CHIP} bg-grounded/15 text-grounded`}>
         <CheckIcon />
-        {label ?? "from the book"}
+        {label ?? "From the book"}
       </span>
     );
   if (grounding === "partial")
     return (
-      <span className={`${CHIP} bg-partial text-partial-foreground`}>
+      <span className={`${CHIP} bg-partial/15 text-partial`}>
         <HalfIcon />
-        {label ?? "partly supported"}
+        {label ?? "Partly supported"}
       </span>
     );
   return (
-    <span className={`${CHIP} bg-withheld text-withheld-foreground`}>
+    <span className={`${CHIP} bg-withheld/20 text-foreground`}>
       <ShieldIcon />
-      {label ?? "not in this book"}
+      {label ?? "Not in this book"}
     </span>
   );
 }
 
 export function UnderstoodChip({ count }: { count?: number }) {
   return (
-    <span className={`${CHIP} bg-grounded text-grounded-foreground`}>
+    <span className={`${CHIP} bg-grounded/15 text-grounded`}>
       <CheckIcon />
-      {count === undefined ? "understood" : `${count} understood`}
+      {count === undefined ? "Understood" : `${count} understood`}
     </span>
   );
 }
@@ -100,13 +89,3 @@ export const hasDevanagari = (s: string) => /[\u0900-\u097F]/.test(s);
 export function indicProps(s: string) {
   return hasDevanagari(s) ? { lang: "hi", className: "font-indic leading-indic" } : { className: "" };
 }
-
-/* The specimen page: verbatim from the shelf's copy of Meditations
-   (Gutenberg 2680, Casaubon translation, Book IV, page 58). */
-export const LEAD =
-  "They seek for themselves private retiring places, as country villages, the sea-shore, mountains; yea thou thyself art wont to long much after such places. ";
-export const CITED =
-  "At what time soever thou wilt, it is in thy power to retire into thyself, and to be at rest, and free from all businesses.";
-export const TAIL = " A man cannot any whither retire better than to his own soul.";
-export const QUESTION_HI = "क्या शांति पाने के लिए कहीं दूर जाना ज़रूरी है?";
-export const ANSWER_HI = "मार्कस कहते हैं कि जब चाहें, हम अपने भीतर लौटकर शांत हो सकते हैं। यह हमारे अपने वश में है।";

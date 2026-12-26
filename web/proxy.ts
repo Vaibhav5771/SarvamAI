@@ -9,13 +9,10 @@ const isAuthPage = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)"]);
 export default clerkMiddleware(async (auth, req) => {
   const { userId } = await auth();
 
-  // "/" is the arrival page, outside the library door. Readers already inside go to their shelf.
-  if (userId && req.nextUrl.pathname === "/") {
-    return NextResponse.redirect(new URL("/shelf", req.url));
-  }
-  // A signed-in reader on an auth page would hit "session already exists".
-  if (userId && isAuthPage(req)) {
-    return NextResponse.redirect(new URL("/shelf", req.url));
+  // "/" is the arrival page, outside the library door: readers already signed in go straight into the hall.
+  // On an auth page they would hit "session already exists".
+  if (userId && (req.nextUrl.pathname === "/" || isAuthPage(req))) {
+    return NextResponse.redirect(new URL("/library", req.url));
   }
   if (!isPublicRoute(req)) {
     await auth.protect();

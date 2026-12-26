@@ -1,5 +1,6 @@
 """One ask turn: retrieve -> gate (B1) -> chat, or refuse without ever
-calling chat (no LLM call, no TTS call on a not_found). Every turn also
+calling chat (no LLM call, no TTS call on a not_found). A question about the
+whole book has no gate: it is refused after chat, when it quotes nothing real. Every turn also
 speaks its answer (bulbul TTS, cached, device fallback) -- P6."""
 
 import sqlite3
@@ -16,10 +17,12 @@ from books_repo import get_book, get_pages_by_numbers
 from cost import log_usage
 from embed import embed_query
 from embed_service import ensure_book_embedded
-from gate import check_groundedness, is_grounded
+from gate import check_groundedness, is_about_passage, is_grounded
 from retrieve import retrieve_top_k
 from textutil import truncate_at_sentence
 from turns_repo import create_turn, set_turn_answer
+
+WHOLE_BOOK_PAGES = 6  # a question about the whole book is answered from more of it
 
 NOT_FOUND_ANSWER = "I can't find that in this book."
 PARSE_FAILURE_ANSWER = "Something went wrong forming that answer — please try asking again."
@@ -46,8 +49,18 @@ def handle_ask(
     selected_text: str | None,
     lang: str = "hi-IN",
     mode: str | None = None,
+    earlier: tuple[str, str] | None = None,
+    lazy: bool = False,
+    whole: bool = False,
+    listening: bool = False,
 ) -> dict:
+    """`earlier` is the last question and answer, when this one leans on it.
+    `lazy` hands back the address of the sound before the sound is made.
+    `whole` is a question about the book rather than one topic in it.
+    `listening` is asked in the middle of page `at_page` being read out, so "what
+    does he mean by that?" is about that page."""
     mode = normalize_mode(mode)
+    whole = whole and not selected_text  # a chosen passage is a topic
     book = get_book(conn, book_id)
     turn_id = create_turn(
         conn,
@@ -67,30 +80,46 @@ def handle_ask(
         )
 
     # selected_text biases retrieval when present (B2, backend half).
-    query_text = f"{selected_text}\n\n{question}" if selected_text else question
+    # A question that leans on the last one means nothing to a search on its own.
+    query_text = "\n\n".join(t for t in (selected_text, earlier and earlier[0], question) if t)
     query_vector, query_tokens = embed_query(query_text)
     log_usage(
         conn, service="embeddinggemma-2", unit_type="input_tokens",
         units=query_tokens, turn_id=turn_id,
     )
 
-    top_pages = retrieve_top_k(conn, book_id, query_vector, k=3)
+    top_pages = retrieve_top_k(conn, book_id, query_vector, k=WHOLE_BOOK_PAGES if whole else 3)
+    if listening and at_page:
+        top_pages = [at_page, *(p for p in top_pages if p != at_page)][: len(top_pages)]
     excerpts = get_pages_by_numbers(conn, book_id, top_pages)
     if selected_text and at_page:
         # The page the reader is on is searched first for a quote.
         excerpts.sort(key=lambda e: e["page_no"] != at_page)
 
     if not excerpts:
-        return _not_found(conn, turn_id, lang)
+        return _not_found(conn, turn_id, lang, lazy)
 
-    gate_prob, gate_tokens = check_groundedness(question, [e["text"] for e in excerpts])
-    log_usage(
-        conn, service="sarvam-prism", unit_type="input_tokens",
-        units=gate_tokens, turn_id=turn_id,
-    )
-
-    if not is_grounded(gate_prob):
-        return _not_found(conn, turn_id, lang)
+    # No few pages can show which quote is the best one, or sum up a book, so the
+    # gate would refuse every such question. The quotes are checked below instead.
+    posed = f"(Asked while listening to page {at_page}: words like 'this' and 'that' mean what it says.) {question}" if listening else question
+    must_quote = whole  # let past the gate, so only a real quote shows it is from the book
+    if not whole:
+        asked = f"Earlier: {earlier[0]} {earlier[1]}\nNow: {question}" if earlier else question
+        gate_prob, gate_tokens = check_groundedness(asked, [e["text"] for e in excerpts])
+        log_usage(
+            conn, service="sarvam-prism", unit_type="input_tokens",
+            units=gate_tokens, turn_id=turn_id,
+        )
+        allowed = is_grounded(gate_prob)
+        if not allowed and listening and at_page:
+            allowed, passage_tokens = is_about_passage(question, excerpts[0]["text"])
+            must_quote = True
+            log_usage(
+                conn, service="sarvam-prism", unit_type="input_tokens",
+                units=passage_tokens, turn_id=turn_id,
+            )
+        if not allowed:
+            return _not_found(conn, turn_id, lang, lazy)
 
     # The chat skill's own docs flag this as "real and a little flaky" —
     # verified live twice in one session (a whitespace runaway, and a
@@ -98,11 +127,11 @@ def handle_ask(
     # recover). One retry, each attempt's cost logged even if it fails, so
     # a flaky reply degrades instead of 500ing the whole request.
     try:
-        generated = generate_answer(book["title"], excerpts, question, lang=lang, mode=mode)
+        generated = generate_answer(book["title"], excerpts, posed, lang=lang, mode=mode, earlier=earlier, whole=whole)
     except AnswerParseError as first_error:
         _log_chat_usage(conn, first_error.usage, turn_id)
         try:
-            generated = generate_answer(book["title"], excerpts, question, lang=lang, mode=mode)
+            generated = generate_answer(book["title"], excerpts, posed, lang=lang, mode=mode, earlier=earlier, whole=whole)
         except AnswerParseError as second_error:
             _log_chat_usage(conn, second_error.usage, turn_id)
             failure = PARSE_FAILURE_ANSWERS.get(lang, PARSE_FAILURE_ANSWER)
@@ -114,7 +143,7 @@ def handle_ask(
                 "answer": failure,
                 "citations": [],
                 "turn_back": None,
-                **_speak(conn, turn_id, failure, lang),
+                **_speak(conn, turn_id, failure, lang, lazy),
             }
 
     answer_text = truncate_at_sentence(generated.answer, 250)
@@ -122,6 +151,8 @@ def handle_ask(
 
     citations = resolve_citations(excerpts, generated.quotes)
     located = [c for c in citations if c["start"] is not None]
+    if must_quote and not located:
+        return _not_found(conn, turn_id, lang, lazy)
     # A reply with no located quote, or one that interprets beyond the page,
     # is honest about it: partial, never from_book.
     grounding = "from_book" if located and not generated.reading else "partial"
@@ -141,16 +172,17 @@ def handle_ask(
         "turn_back": turn_back,
         # Its own clip, so P9 can replay the question alone from the cache.
         "turn_back_audio_url": (
-            _speak(conn, turn_id, turn_back, lang)["audio_url"] if turn_back else None
+            _speak(conn, turn_id, turn_back, lang, lazy)["audio_url"] if turn_back else None
         ),
-        **_speak(conn, turn_id, answer_text, lang),
+        **_speak(conn, turn_id, answer_text, lang, lazy),
     }
 
 
-def _speak(conn: sqlite3.Connection, turn_id: int, text: str, lang: str) -> dict:
+def _speak(conn: sqlite3.Connection, turn_id: int | None, text: str, lang: str, lazy: bool = False) -> dict:
     """TTS the answer, cached by hash(text, speaker, lang) -- a repeat turn
     (or the spaced re-ask in P9) never pays for synthesis twice."""
-    result = speech.synthesize(conn, text=text, language_code=lang)
+    make = speech.register if lazy else speech.synthesize
+    result = make(conn, text=text, language_code=lang)
     if result["billed_chars"]:
         log_usage(
             conn, service="text-to-speech", unit_type="chars",
@@ -181,7 +213,7 @@ def _log_chat_usage(conn: sqlite3.Connection, chat_usage: ChatUsage, turn_id: in
     )
 
 
-def _not_found(conn: sqlite3.Connection, turn_id: int, lang: str) -> dict:
+def _not_found(conn: sqlite3.Connection, turn_id: int, lang: str, lazy: bool = False) -> dict:
     refusal = NOT_FOUND_ANSWERS.get(lang, NOT_FOUND_ANSWER)
     set_turn_answer(conn, turn_id, answer=refusal, grounding="not_found")
     return {
@@ -194,5 +226,5 @@ def _not_found(conn: sqlite3.Connection, turn_id: int, lang: str) -> dict:
         # Always a cache hit in production: main.py's startup pre-synthesizes
         # this exact clip per language, so the gate path never calls Sarvam
         # TTS live (B1's "no TTS call" guarantee holds for TTS too).
-        **_speak(conn, turn_id, refusal, lang),
+        **_speak(conn, turn_id, refusal, lang, lazy),
     }

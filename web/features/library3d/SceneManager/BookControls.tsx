@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useRef } from "react";
 
+import { PILL } from "@/components/editorial/pill";
+
 import type { Genre } from "../CameraController/hall";
 import { booksOf } from "../scenes/InteriorScene/books";
 import { doorAt } from "../scenes/InteriorScene/doors";
 import type { Printed } from "../scenes/OpenBookScene/bookPages";
 import { BookDetails } from "./BookDetails";
-import { PILL } from "./HallControls";
 
 type Props = {
   genre: Genre;
@@ -25,10 +26,14 @@ export type OpenBook = {
   focus: number;
   onPages: (pages: Printed[]) => void;
   onStep: (way: 1 | -1) => void;
+  /** open it at a printed page */
+  onGo: (page: number) => void;
+  /** the reader has settled down to read, or stopped */
+  onReading: (reading: boolean) => void;
 };
 
 /** The books behind the open door for the keyboard and the screen reader, and the one taken out. */
-export default function BookControls({ genre, door, book, onPoint, onPick, onPutBack, turned, focus, onPages, onStep }: Props) {
+export default function BookControls({ genre, door, book, onPoint, onPick, onPutBack, ...open }: Props) {
   const list = useMemo(() => booksOf(genre), [genre]);
   const behind = useMemo(() => list.filter((b) => doorAt(genre, b.x) === door).sort((a, b) => a.shelf - b.shelf || a.x - b.x), [list, genre, door]);
   const taken = book === null ? null : list[book];
@@ -71,7 +76,7 @@ export default function BookControls({ genre, door, book, onPoint, onPick, onPut
           ))}
         </div>
       </div>
-      {taken && <BookDetails key={taken.id} genre={genre} book={taken} turned={turned} focus={focus} onPages={onPages} onStep={onStep} onPutBack={onPutBack} />}
+      {taken && <BookDetails key={taken.id} genre={genre} book={taken} onPutBack={onPutBack} {...open} />}
     </>
   );
 }

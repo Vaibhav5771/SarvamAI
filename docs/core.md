@@ -66,16 +66,16 @@ moment the file is trimmed — which is what decision 10 exists to beat.
 | 3 | Book source | **User uploads their own PDF + 3–4 pre-loaded Gutenberg titles** |
 | 4 | Core loop | **Conversation with the book** |
 | 5 | Dynamic | **Two-way — it answers, then makes you apply the idea** |
-| 6 | Interface | **Push-to-talk, both directions, half-duplex** |
+| 6 | Interface | **A hands-free call: tap once, then just talk, and speak over it to interrupt** (26 Dec, replaces push-to-talk, half-duplex) |
 | 7 | Languages | **Hindi, Marathi, English tuned; all 11 behind a picker** |
 | 8 | Frontend | **React + Tailwind v4 + shadcn, built around KokonutUI `page-flip`** |
 | 9 | Backend | **Next.js frontend + separate Python FastAPI service** |
 | 10 | Citations | **True source page where one exists; display pagination separate** |
 | 11 | Storage | **SQLite + numpy brute-force vector search** |
 | 12 | Identity | **Full Clerk login wall** — seeded demo account ships in the submission notes |
-| 13 | Core page layout | **Book centre, two rails** — history left, live conversation right |
+| 13 | Core page layout | **The book in the reader's hands in the 3D reading hall, Smriti's sphere in a panel beside it** (27 Dec, replaces the two rails). There is no shelf page and no reader page. History and typing open from buttons |
 | 14 | Answer length | **Hard cap ~250 characters spoken** — cost and voice UX, same decision |
-| 15 | Refusal gate | **`sarvam-prism` `noul` before the LLM**, never after |
+| 15 | Refusal gate | **`sarvam-prism` `noul` before the LLM** for a question about a topic. A question about the whole book skips it and is checked by its quotes instead (27 Dec) |
 | 16 | TTS engine | **`bulbul:v4-flash` in production; device `speechSynthesis` in dev and as the 402 fallback only** |
 | 17 | Demo order | **Hindi voice first, the turn-back as the reveal** |
 
@@ -100,6 +100,21 @@ One confidently invented citation on camera loses the track. The gate is a Prism
 `noul` call at ₹0.006 and ~0.15s that prevents a ₹1.30 chat-plus-TTS call on a
 question the book cannot answer. It pays for itself about 200 times over, and it
 turns "it never makes things up" into something demonstrable rather than claimed.
+
+**The one exception (27 Dec): questions about the book as a whole.** "Tell me the most
+famous quote", "summarise this book" and "what is the main idea" were nearly always refused
+(0.36 to 0.41 against a threshold of 0.5), because no three pages can show which quote is best
+or sum up a book. In a call, the Prism request that already sorts each remark also asks
+whether it is about the whole book. At 0.85 or more:
+
+- the gate is skipped, and the LLM answers from the 6 closest pages instead of 3;
+- it must quote those pages. If no quote is found word for word in them, the reply is
+  `not_found`. This refusal does cost a chat call;
+- it never calls a line famous, because the pages can't show that. It offers a striking one.
+
+A question about a selected passage always goes through the gate. So does `/ask`, which
+doesn't sort remarks. Off-topic questions ("who won the world cup?", "a famous quote by
+Gandhi") score under 0.3 for whole-book, so they are still refused before the LLM.
 
 ## Architecture
 
@@ -134,7 +149,7 @@ API directly.
 | Embeddings | `embeddinggemma-2` | 768-dim. Prefixes are **required**: `task: search result \| query: ` for queries, `title: {book} \| text: ` for pages. **Batch ~50 per request** |
 | Speech in | `saaras:v4`, `mode="transcribe"` | WebM accepted directly |
 | Speech out | `bulbul:v4-flash` | `aparna_hi_customer` (hi-IN), `ishita_mr_conversational` (mr-IN), `simran_en_customer` (en-IN) |
-| Refusal gate | `sarvam-prism` | `noul`: do these excerpts support the question? Runs **before** the LLM |
+| Refusal gate | `sarvam-prism` | `noul`: do these excerpts support the question? Runs **before** the LLM, except for whole-book questions |
 | Comprehension score | `sarvam-prism` | `noul` + `score` in one request; ₹0 output |
 | PDF ingestion | `doc_ai.parse()` | `output_format: "md"` via `request_options={"additional_body_parameters": {...}}` — Python only exposes it this way |
 
@@ -192,7 +207,8 @@ why uploads ship with a 50-page cap and sit second on the cut line.
   then truncate at a sentence boundary. Better half-duplex UX anyway.
 - **Cache synthesised audio** by `hash(text, speaker, language_code)` on the
   persistent disk. The spaced re-ask replays the same turn-back, so it costs ₹0.
-- **Never send citation or page text to TTS.** Citations are read, not spoken.
+- **Never send citation or page text to TTS.** Citations are read, not spoken. *Audiobooks are the one
+  exception (27 Dec, the user's decision), under their own rules, below.*
 - Pre-synthesise the refusal clip once per language. Same sentence every time.
 - **Build on `TTS_ENGINE=device`** in development and flip to `sarvam` only to check
   voice quality. Saves ~₹50 across ~40 dev turns: half the credit.
@@ -212,6 +228,22 @@ why uploads ship with a 50-page cap and sit second on the cut line.
   once: 153 tokens batched vs 181 split.
 - `api/cost.py` ledgers every call into `usage_log`. Also good material for the
   social track: what six days of Indic voice AI actually cost.
+
+### Audiobooks (27 Dec)
+
+A page read out costs about ₹4, its translation about ₹0.01, and all four books about ₹4,500. So:
+
+- **Nothing is made before it is about to be heard.** A page is cut into clips of up to 700 characters, and each is made
+  when the player fetches it, some 12 seconds ahead. The first is short, so the voice starts within a few seconds.
+- **The listener is asked before every new page.** A clip once made is kept and is free for everybody.
+- **Only the author's words are read out**: no introductions, footnotes or bracketed remarks by an editor (half of The Art of War).
+- **A daily limit on new narration**, for all listeners together: `NARRATION_DAILY_CHARS`, 10,000 characters or about ₹28.
+  Past it, what was made before still plays. The ledger has it as `audiobook`.
+
+A question asked while listening goes through the same gate as any other, with the page being heard always among the excerpts.
+"What does he mean by that?" scored 0.38 there and was refused, as no excerpt can be said to answer it. So a second Prism question asks whether
+it is about that passage (0.44 and up against 0.17 and under for off-topic ones; threshold 0.3). What passes only that must quote the book, or is
+refused. Questions about other books are refused too.
 
 ### Rate limits (Pay-as-you-go)
 
@@ -238,14 +270,31 @@ POST /books/{id}/ask    {audio|text, lang, at_page, selected_text?}
                            turn_back, audio_url}
 POST /books/{id}/reply  {audio|text, turn_id}
                         → {score, verdict_text, memory_delta, due_at}
+
+WS   /listen            {token, book_id, lang}, then 16 kHz 16-bit mono sound
+                        → {event: ready|speech_start|partial|final|speech_end|idle|error, text}
+POST /books/{id}/talk   {text, lang, at_page, selected_text?, mode?, turn_id?, listening?}
+                        → {kind: question, ...as /ask} | {kind: reply, ...as /reply}
+                          | {kind: greeting|goodbye|unclear, line, audio_url} | {kind: repeat|other}
+GET  /books/{id}/narration/{page}?lang=        → {page_no, n_pages, prev, next, next_saved,
+                                                   clips: [{audio_url, chars, saved}]}
+GET  /audio/{hash}      → WAV, made on the first request and kept
 GET  /books/{id}/memory                        → [{fact, confidence, page}]
 GET  /books/{id}/history?type=&q=              → [{turn_id, ts, question,
                                                    answer, pages[], score}]
 GET  /books/{id}/due                           → [{turn_id, page, question}]
 ```
 
+The reading hall uses `/listen` and `/talk`. Nobody presses a button to say "this is my
+answer", so `/talk` asks Prism what kind of remark it heard, and hands it to the same code
+as `/ask` and `/reply`. A remark too broken to understand is `unclear`: Smriti asks to hear it
+again instead of saying the book has no answer, and no turn is saved. Its `audio_url`s are promises: a clip nobody listens to is never
+made or paid for. An open microphone costs about ₹0.44 a minute, so `/listen` hangs up
+after 90 seconds without speech.
+
 `grounding` is one of `from_book`, `partial`, `not_found`. On `not_found` **neither
-the LLM nor TTS is called** — `answer` is a fixed refusal string, `citations` is
+the LLM nor TTS is called** (a whole-book question is the exception: it is refused after the
+LLM, and still without TTS) — `answer` is a fixed refusal string, `citations` is
 empty, and `audio_url` points at the pre-synthesised clip.
 
 ### SQLite schema
@@ -399,7 +448,7 @@ differentiation; the second is what keeps it credible on camera.
 3. Import Gutenberg 2680 → assert ~278 pages, first page is not a licence notice.
 4. Embed one book → 768-dim vectors in **≤8 requests**, and a query about stoic control retrieves the page containing it.
 5. Ask a typed question → answer cites a page whose text actually contains the claim.
-6. Ask something not in the book → `not_found`, and **neither the chat model nor TTS was called** (assert on `usage_log`).
+6. Ask about a topic not in the book → `not_found`, and **neither the chat model nor TTS was called** (assert on `usage_log`).
 7. Record 5 seconds of Hindi → `transcript` non-empty, `language_code` detected.
 8. Full voice round trip under ~6 seconds from release to first audio.
 9. Ask the same question twice → **exactly one TTS charge** in `usage_log`.

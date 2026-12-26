@@ -3,27 +3,27 @@
 import { animate, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 
-import { doorOnScreen } from "@/features/library3d/CameraController/framing";
-
 import type { CardFace } from "./cardFace";
 import { LibraryCard } from "./LibraryCard";
 import { offerCard } from "./present";
 
 const SWING = { type: "spring", stiffness: 42, damping: 3.4, mass: 1 } as const;
 const HOME = { type: "spring", stiffness: 220, damping: 22 } as const;
+const WRITE_MS = 300; // from one line of the card to the next
 const TAKEN = 90; // pixels off the hook before it counts as taken
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The card on its strap. It drops in, sways when it is written on, and can be
     pulled off by hand; `onTake` hears of that. A button elsewhere does the same,
-    so this is never the only way. */
+    so this is never the only way. Once its reader is signed in, it is filled in,
+    issued, and comes to them. */
 export function HangingCard({ face, onTake }: { face: CardFace; onTake?: () => void }) {
   const still = useReducedMotion();
   const hook = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const grab = useRef<{ x: number; y: number; rest: number } | null>(null);
-  const [issued, setIssued] = useState<CardFace | null>(null);
+  const [issued, setIssued] = useState<{ face: CardFace; stamped: boolean } | null>(null);
 
   const drop = useMotionValue(0);
   const angle = useMotionValue(0);
@@ -44,12 +44,13 @@ export function HangingCard({ face, onTake }: { face: CardFace; onTake?: () => v
       down.stop();
       sway.stop();
       // Next keeps a hidden page: put the card back on its hook for the next visit.
-      drop.set(0);
-      angle.set(0);
-      x.set(0);
-      y.set(0);
-      scale.set(1);
-      opacity.set(1);
+      // `jump` also stops whatever was still moving it.
+      drop.jump(0);
+      angle.jump(0);
+      x.jump(0);
+      y.jump(0);
+      scale.jump(1);
+      opacity.jump(1);
       setIssued(null);
     };
   }, [still, drop, angle, x, y, scale, opacity]);
@@ -64,29 +65,75 @@ export function HangingCard({ face, onTake }: { face: CardFace; onTake?: () => v
     animate(angle, 0, { ...SWING, velocity: (written.length % 2 ? 1 : -1) * 16 });
   }, [written, still, angle]);
 
-  useEffect(
-    () =>
-      offerCard(async (next) => {
-        const box = card.current?.getBoundingClientRect();
-        if (!box?.width) return;
-        const panel = card.current?.closest<HTMLElement>("[data-entrance-card]");
-        if (panel) panel.inert = true;
-        try {
-          setIssued(next);
-          animate(angle, 0, { duration: 0.2 });
-          await wait(420); // long enough to see the number arrive
-          const door = doorOnScreen(innerWidth, innerHeight);
-          const go = { duration: 0.6, ease: [0.5, 0, 0.3, 1] } as const;
-          animate(opacity, 0, { duration: 0.18, delay: 0.42 });
-          animate(scale, 0.09, go);
-          animate(x, door.x - (box.left + box.width / 2), go);
-          await animate(y, door.y - box.top, go);
-        } finally {
-          if (panel) panel.inert = false;
+  // What hangs here now, for the moment it is issued: only what is missing gets written.
+  const hanging = useRef(face);
+  useEffect(() => {
+    hanging.current = face;
+  }, [face]);
+
+  // Signed in: the blanks are filled one by one, the card is stamped, and it comes to the reader.
+  useEffect(() => {
+    let gone = false;
+    const withdraw = offerCard(async (next, photo) => {
+      const el = card.current;
+      if (!el?.offsetWidth) return;
+      const panel = el.closest<HTMLElement>("[data-entrance-card]");
+      if (panel) panel.inert = true;
+      try {
+        grab.current = null;
+        const written: CardFace = {};
+        const write = (part: CardFace, stamped = false) => {
+          Object.assign(written, part);
+          setIssued({ face: { ...written }, stamped });
+          animate(angle, 0, { ...SWING, velocity: Object.keys(written).length % 2 ? 9 : -9 });
+        };
+        await wait(180);
+        for (const part of ["name", "email", "language", "number"] as const) {
+          if (gone) return;
+          if (!next[part] || next[part] === hanging.current[part]) continue;
+          write({ [part]: next[part] });
+          await wait(WRITE_MS);
         }
-      }),
-    [angle, x, y, scale, opacity],
-  );
+        const portrait = await photo;
+        if (gone) return;
+        if (portrait && portrait !== hanging.current.photo) {
+          write({ photo: portrait });
+          await wait(WRITE_MS + 120);
+        }
+        if (gone) return;
+        write({ issued: next.issued }, true);
+        animate(scale, [1, 0.965, 1], { duration: 0.26 });
+        await wait(620); // long enough to see the stamp land
+        if (gone) return;
+
+        // Off the hook and up to the reader, until it fills their view.
+        animate(angle, 0, { duration: 0.3 });
+        const box = el.getBoundingClientRect();
+        const [w, h] = [el.offsetWidth, el.offsetHeight];
+        const wide = document.documentElement.clientWidth; // without a scrollbar, if there is one
+        const near = Math.min((wide * 0.86) / w, (innerHeight * 0.84) / h, 440 / w);
+        const past = near * 1.7;
+        const come = { duration: 0.95, ease: [0.45, 0, 0.15, 1] } as const;
+        animate(x, x.get() + wide / 2 - (box.left + box.width / 2), come);
+        animate(scale, near, come);
+        // It grows from its slot (4% down), so its middle hangs 46% of its height below that.
+        await animate(y, y.get() + innerHeight / 2 - near * 0.46 * h - (box.top + 0.04 * h), come);
+        await wait(850); // time to read it
+        if (gone) return;
+        // Past the reader's shoulder, while the walk begins behind it.
+        const pass = { duration: 0.6, ease: [0.5, 0, 0.9, 0.6] } as const;
+        animate(scale, past, pass);
+        animate(y, y.get() - (past - near) * 0.46 * h, pass);
+        animate(opacity, 0, pass);
+      } finally {
+        if (panel) panel.inert = false;
+      }
+    });
+    return () => {
+      gone = true;
+      withdraw();
+    };
+  }, [angle, x, y, scale, opacity]);
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
     if (still || !hook.current || e.button) return;
@@ -116,7 +163,7 @@ export function HangingCard({ face, onTake }: { face: CardFace; onTake?: () => v
 
   return (
     <div ref={hook} className="hanging-hook">
-      <motion.div className="hanging-arm" style={{ rotate: angle, y: drop }}>
+      <motion.div className="hanging-arm" data-issued={!!issued} style={{ rotate: angle, y: drop }}>
         <span aria-hidden className="hanging-strap">
           <span>Smriti</span>
         </span>
@@ -133,7 +180,7 @@ export function HangingCard({ face, onTake }: { face: CardFace; onTake?: () => v
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         >
-          <LibraryCard face={{ ...face, ...issued }} stamped={!!issued} />
+          <LibraryCard face={{ ...face, ...issued?.face }} fresh={issued?.face} stamped={issued?.stamped} complete={issued?.stamped} />
         </motion.div>
       </motion.div>
     </div>

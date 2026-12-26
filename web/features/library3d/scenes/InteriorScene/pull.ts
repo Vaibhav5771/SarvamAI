@@ -20,6 +20,8 @@ export type Pull = {
   focus?: number;
   /** metres held further from the eyes */
   back?: number;
+  /** from the middle of the picture to beside the panel on its right, 0..1 */
+  aside?: number;
 };
 export type Pose = { position: Vector3; quaternion: Quaternion };
 
@@ -40,7 +42,7 @@ export const drawn = ({ d, front }: Book): Pull => ({ out: d + hall.cabinet.dept
 const middle = ({ h, d }: Book, q: Quaternion) => new Vector3(0, h / 2, -d / 2).applyQuaternion(q);
 
 /** Where the book is, part of the way. `eye` is the reader's, `hands` the places it is brought to. */
-export function poseAt(book: Book, { out, turn, held, open = 0, focus = 0, back = 0 }: Pull, eye: Vector3, hands: Hands | null): Pose {
+export function poseAt(book: Book, { out, turn, held, open = 0, focus = 0, back = 0, aside = 0 }: Pull, eye: Vector3, hands: Hands | null): Pose {
   const { x, y, h, d, front } = book;
   const away = Math.max(0.3, eye.z - front);
   // Drawn further it faces the reader fully, and once free of the row it moves in from the open door beside it.
@@ -53,7 +55,7 @@ export function poseAt(book: Book, { out, turn, held, open = 0, focus = 0, back 
   const inward = MathUtils.clamp(eye.x - x, -ASIDE, ASIDE) * MathUtils.smoothstep(out, d + 0.05, d + 0.15);
   const position = new Vector3(x + Math.sin(yaw) * pivot + inward, y + Math.max(0, -Math.sin(tip) * d), front + out - pivot * (1 - Math.cos(yaw)));
   if (!held || !hands) return { position, quaternion };
-  const lying = hands.open(focus);
+  const lying = hands.open(focus, aside);
   const goal = { position: hands.shut.position.clone().lerp(lying.position, open), quaternion: hands.shut.quaternion.clone().slerp(lying.quaternion, open) };
   goal.position.addScaledVector(hands.ahead, back);
   const at = position.add(middle(book, quaternion)).lerp(goal.position, held);
@@ -62,7 +64,7 @@ export function poseAt(book: Book, { out, turn, held, open = 0, focus = 0, back 
 }
 
 /** Before the reader: shut, with its cover to them, and lying open. `position` is the middle of the book. */
-export type Hands = { /** the way the reader looks */ ahead: Vector3; shut: Pose; open: (focus: number) => Pose };
+export type Hands = { /** the way the reader looks */ ahead: Vector3; shut: Pose; open: (focus: number, aside: number) => Pose };
 
 /** Too narrow for two pages side by side, so one is read at a time. */
 export const isSingle = (width: number, height: number) => width < 768 || width < height;
@@ -73,7 +75,8 @@ const SHOW = 1.2; // radians between the spine's face and the reader's: the cove
 const LEAN = 0.1;
 const TILT = -0.12; // an open book is held with its head a little further away
 
-export function inHands(book: Book, eye: Pose, fov: number, width: number, height: number): Hands {
+/** `panel` is how many pixels of the picture's right side are covered while reading. */
+export function inHands(book: Book, eye: Pose, fov: number, width: number, height: number, panel = 0): Hands {
   const { w, h, d } = book;
   const single = isSingle(width, height);
   const tan = Math.tan(MathUtils.degToRad(fov / 2));
@@ -86,9 +89,13 @@ export function inHands(book: Book, eye: Pose, fov: number, width: number, heigh
   const near = Math.max(h / (0.62 * 2 * tan), across / (0.7 * 2 * wide)) + d / 4;
   const shut = { position: place(0, 0.05, near), quaternion: turned(LEAN, -SHOW) };
 
-  const away = single ? Math.max(h / (0.66 * 2 * tan), page / (0.92 * 2 * wide)) : Math.max(h / (0.73 * 2 * tan), page / (0.32 * 2 * wide));
+  const covered = panel / width;
+  const awayFor = (share: number) => (single ? Math.max(h / (0.66 * 2 * tan), page / (0.92 * 2 * wide)) : Math.max(h / (0.73 * 2 * tan), page / (share * 2 * wide)));
   const quaternion = turned(TILT, -Math.PI / 2);
   const gutter = new Vector3(w / 2 - binding.board, h / 2, -binding.gutter).applyQuaternion(quaternion);
-  const open = (focus: number) => ({ position: place((-focus * page) / 2, single ? 0.14 : 0.03, away).sub(gutter).add(middle(book, quaternion)), quaternion: quaternion.clone() });
+  const open = (focus: number, aside: number) => {
+    const away = MathUtils.lerp(awayFor(0.32), awayFor(Math.min(0.32, 0.43 * (1 - covered))), aside);
+    return { position: place((-focus * page) / 2 - covered * wide * away * aside, single ? 0.14 : 0.03, away).sub(gutter).add(middle(book, quaternion)), quaternion: quaternion.clone() };
+  };
   return { ahead: new Vector3(0, 0, -1).applyQuaternion(eye.quaternion), shut, open };
 }

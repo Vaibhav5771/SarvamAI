@@ -23,12 +23,6 @@ function layout(w: number, h: number) {
   return { ppm, doorX, groundY };
 }
 
-/** Where the middle of the door leaves stands in the starting picture, in page pixels. */
-export function doorOnScreen(w: number, h: number) {
-  const { ppm, doorX, groundY } = layout(w, h);
-  return { x: doorX, y: groundY - 2 * ppm };
-}
-
 export function frameExterior(w: number, h: number): Framing {
   const { ppm, doorX, groundY } = layout(w, h);
   const horizonY = groundY - EYE.y * ppm;

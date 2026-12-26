@@ -283,7 +283,7 @@ export function SignUpFlow({ draft, onDraft }: { draft: Draft; onDraft: (d: Draf
 
       {step === "done" && (
         <Step stepKey="done" dir={dir}>
-          <StepHeading title="Your card is ready" sub="It opens the library. The door is opening…" />
+          <StepHeading title="Your card is ready" sub="It opens the library. Your books are waiting inside." />
           <StatusCard dot>Signed in.</StatusCard>
         </Step>
       )}

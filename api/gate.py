@@ -4,9 +4,8 @@ The gate is a cost feature as much as a trust feature: ~0.006 paise spent
 to avoid ~1.30 rupees of chat + TTS on a question the book cannot answer.
 """
 
-from sarvamai import SarvamAI
 
-import config
+from sarvam import get_client as _get_client
 
 # Not calibrated against real Hindi/Marathi replies (that's P7's turn-back
 # scoring, which the plan explicitly calls out as needing a lower, tuned
@@ -15,14 +14,13 @@ import config
 # not a tuned number.
 GATE_THRESHOLD = 0.5
 
-_client: SarvamAI | None = None
-
-
-def _get_client() -> SarvamAI:
-    global _client
-    if _client is None:
-        _client = SarvamAI(api_subscription_key=config.SARVAM_API_KEY)
-    return _client
+# Measured on 27 Dec with ten questions about a passage and eight others, in three
+# languages: 0.44 and over against 0.17 and under.
+PASSAGE_THRESHOLD = 0.3
+ABOUT_PASSAGE = (
+    "A listener stopped an audiobook in the middle of this passage to ask this. Do they ask about "
+    "the passage: what it means, why it says so, a word, person or event in it, or an example of its idea?"
+)
 
 
 def check_groundedness(question: str, excerpts: list[str]) -> tuple[float, int]:
@@ -39,6 +37,16 @@ def check_groundedness(question: str, excerpts: list[str]) -> tuple[float, int]:
         },
     )
     return response.answers["has_answer"].noul, response.usage.input_tokens
+
+
+def is_about_passage(question: str, passage: str) -> tuple[bool, int]:
+    """For "what does he mean by that?", which no excerpt can be said to answer."""
+    response = _get_client().decisions.create(
+        model="sarvam-prism",
+        state={"question": question, "passage": passage},
+        questions={"about": {"type": "noul", "instructions": ABOUT_PASSAGE}},
+    )
+    return response.answers["about"].noul >= PASSAGE_THRESHOLD, response.usage.input_tokens
 
 
 def is_grounded(probability: float) -> bool:

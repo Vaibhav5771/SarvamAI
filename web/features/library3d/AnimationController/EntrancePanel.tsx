@@ -9,7 +9,8 @@ export function EntrancePanel({ children }: { children: ReactNode }) {
   const phase = useSyncExternalStore(entrance.subscribe, entrance.phase, () => "idle" as const);
   return (
     <>
-      <div data-entrance-panel inert={phase !== "idle"} className="flex flex-1 flex-col">
+      {/* Clipped, so the card can come up close without the page growing a scrollbar. */}
+      <div data-entrance-panel inert={phase !== "idle"} className="flex flex-1 flex-col overflow-clip">
         {children}
       </div>
       <div data-entrance-veil aria-hidden className="dark pointer-events-none invisible fixed inset-0 z-40 bg-background opacity-0" />

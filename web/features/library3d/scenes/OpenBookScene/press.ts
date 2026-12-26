@@ -31,7 +31,9 @@ export class Press {
     sheet.used = ++this.clock;
     if (sheet.page !== page || sheet.family !== this.family) {
       const c = sheet.texture.image.getContext("2d");
-      if (c) printPage(c, this.width, page, no % 2 === 1, this.book, { family: this.family, cloth: this.cloth });
+      const css = getComputedStyle(document.documentElement);
+      const amber = { wash: css.getPropertyValue("--citation"), rule: css.getPropertyValue("--citation-rule") };
+      if (c) printPage(c, this.width, page, no % 2 === 1, this.book, { family: this.family, cloth: this.cloth, amber });
       Object.assign(sheet, { page, family: this.family });
       sheet.texture.needsUpdate = true;
     }

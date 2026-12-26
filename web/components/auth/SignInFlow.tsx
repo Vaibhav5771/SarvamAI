@@ -345,7 +345,7 @@ export function SignInFlow({ card, ref, onEmail, onBack }: Props) {
 
       {step === "done" && (
         <Step stepKey="done" dir={dir}>
-          <StepHeading title="The door is opening…" sub="Bringing back your books and what you've asked them." />
+          <StepHeading title="Here is your card" sub="It opens the library. Your books are waiting inside." />
           <StatusCard dot>Signed in.</StatusCard>
         </Step>
       )}

@@ -23,5 +23,16 @@ export function useApi() {
     [getToken],
   );
 
-  return { apiFetch };
+  /** A browser can't put headers on a socket, so the token goes in the first message instead. */
+  const apiSocket = useCallback(
+    async (path: string, hello: Record<string, unknown>) => {
+      const token = await getToken();
+      const socket = new WebSocket(`${API_URL.replace(/^http/, "ws")}${path}`);
+      socket.onopen = () => socket.send(JSON.stringify({ ...hello, token }));
+      return socket;
+    },
+    [getToken],
+  );
+
+  return { apiFetch, apiSocket };
 }

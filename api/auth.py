@@ -19,6 +19,12 @@ _clerk = Clerk(bearer_auth=config.CLERK_SECRET_KEY)
 
 
 def get_current_user_id(request: Request, db: sqlite3.Connection = Depends(get_db)) -> str:
+    return user_id_of(request, db)
+
+
+def user_id_of(request, db: sqlite3.Connection) -> str:
+    """Any object with `headers` will do, so /listen can check a token that came
+    as a message: a browser can't put headers on a WebSocket."""
     request_state = _clerk.authenticate_request(
         request,
         AuthenticateRequestOptions(authorized_parties=[config.WEB_ORIGIN]),

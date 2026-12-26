@@ -1,25 +1,34 @@
 /** Sets running text in lines and pages. No drawing here: `measure` gives the width of some words. */
 
-export type Line = { text: string; /** the stored page it comes from */ no?: number; /** centred, in small capitals */ head?: boolean; /** starts a paragraph, so it is indented */ first?: boolean; /** ends one, so it isn't stretched */ last?: boolean };
+export type Line = { text: string; /** the stored page it comes from */ no?: number; /** letters of that page before it */ at?: number; /** centred, in small capitals */ head?: boolean; /** starts a paragraph, so it is indented */ first?: boolean; /** ends one, so it isn't stretched */ last?: boolean };
+/** Letters and figures only: the one thing setting a text never changes, so places in it can be counted by them. */
+export const letters = (text: string) => text.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
+
 type Measure = (text: string) => number;
 
 /** Gutenberg marks emphasis with underscores, which no printed page shows. */
 const clean = (text: string) => text.replace(/_/g, "").replace(/--+/g, "—").replace(/\s+/g, " ").trim();
 const isHead = (p: string) => p.length < 70 && /\p{Lu}/u.test(p) && p === p.toUpperCase();
 
-/** One paragraph in lines of `width`. The first is shorter by `indent`. */
+/** One paragraph in lines of `width`. The first is shorter by `indent`. Words are measured one by one, as a whole book is
+    set at once and most of its words come again. */
 export function wrap(text: string, width: number, measure: Measure, indent = 0): string[] {
   const lines: string[] = [];
   let line = "";
+  let wide = 0; // of the line so far
+  const gap = measure(" ");
   const room = () => width - (lines.length ? 0 : indent);
   for (const word of clean(text).split(" ").filter(Boolean)) {
-    const next = line ? `${line} ${word}` : word;
-    if (measure(next) <= room()) {
-      line = next;
+    const own = measure(word);
+    const next = line ? wide + gap + own : own;
+    if (next <= room()) {
+      line = line ? `${line} ${word}` : word;
+      wide = next;
       continue;
     }
     if (line) lines.push(line);
     line = word;
+    wide = own;
     // a word longer than the line, or a script without spaces
     while (measure(line) > room()) {
       const letters = [...line];
@@ -28,6 +37,7 @@ export function wrap(text: string, width: number, measure: Measure, indent = 0):
       if (n < 1) break;
       lines.push(letters.slice(0, n).join(""));
       line = letters.slice(n).join("");
+      wide = measure(line);
     }
   }
   if (line) lines.push(line);

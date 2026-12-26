@@ -185,9 +185,9 @@ This is the part that is not a CSS value, and the reason this spec exists rather
 
 | State | Token | Chip text | Icon |
 |---|---|---|---|
-| `from_book` | `--grounded` | from the book | check |
-| `partial` | `--partial` | partly supported | half circle |
-| `not_found` | `--withheld` | not in this book | shield |
+| `from_book` | `--grounded` | From the book | check |
+| `partial` | `--partial` | Partly supported | half circle |
+| `not_found` | `--withheld` | Not in this book | shield |
 
 `not_found` is never red and never styled as an error. It is the refusal gate working, which is a feature being demonstrated, not a failure being reported.
 
@@ -201,8 +201,8 @@ This is the part that is not a CSS value, and the reason this spec exists rather
 // Right: every value comes from a token, and state carries a label.
 <span className="bg-citation border-l-2 border-citation-rule">{sentence}</span>
 
-<Chip className="bg-grounded text-grounded-foreground">
-  <CheckIcon aria-hidden /> from the book
+<Chip className="bg-grounded/15 text-grounded">
+  <CheckIcon aria-hidden /> From the book
 </Chip>
 
 <article className="bg-paper text-paper-foreground font-serif leading-book max-w-book">

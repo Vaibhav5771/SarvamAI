@@ -1,116 +1,102 @@
 "use client";
 
 import { useClerk, useUser } from "@clerk/nextjs";
-import { LogOut, UserRound } from "lucide-react";
-import { DropdownMenu } from "radix-ui";
-import { useState } from "react";
+import { IdCard, LogOut, UserRound } from "lucide-react";
+import { Popover } from "radix-ui";
+import { useEffect, useState } from "react";
 
+import { LibraryCard } from "@/components/auth/card/LibraryCard";
+import { cardOf } from "@/components/auth/card/savedCards";
 import { Spinner } from "@/components/auth/fields";
 import { cn } from "@/lib/utils";
 
 import { accountMenuAppearance } from "./clerkAppearance";
+import { PILL } from "./pill";
 
-/* The account menu, built like the sign-in card instead of Clerk's popover:
-   serif name, bordered quiet button, warm primary button, muted caption.
+/* The reader's own library card, the one they came in with, behind an icon.
    The content carries `dark` itself, so it reads the warm shell tokens
    wherever the header sits, even though Radix portals it to <body>. */
 
-const ITEM =
-  "inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg text-[0.9rem] font-medium outline-none " +
-  "transition-colors duration-[var(--duration-fast)] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-70 " +
-  "data-[highlighted]:ring-2 data-[highlighted]:ring-ring data-[highlighted]:ring-offset-2 data-[highlighted]:ring-offset-card";
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
-}
-
-function Avatar({ src, name, size }: { src: string | null; name: string; size: "sm" | "md" }) {
-  if (src)
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- Clerk-hosted avatar, tiny, no optimisation needed
-      <img src={src} alt="" className={cn("rounded-full object-cover ring-1 ring-border", size === "sm" ? "size-8" : "size-11")} />
+/** A portrait drawn for this number, or null until it is there. No number, no portrait. */
+function useDrawnPhoto(number: string | undefined) {
+  const [drawn, setDrawn] = useState<{ number: string; src: string } | null>(null);
+  useEffect(() => {
+    if (!number) return;
+    let gone = false;
+    import("@/components/auth/card/drawnPhoto").then(
+      ({ drawnPhoto }) => !gone && setDrawn({ number, src: drawnPhoto(number) }),
+      () => {}, // the card shows initials instead
     );
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "inline-flex items-center justify-center rounded-full bg-muted font-serif text-foreground ring-1 ring-border",
-        size === "sm" ? "size-8 text-[0.8rem]" : "size-11 text-base",
-      )}
-    >
-      {initials(name)}
-    </span>
-  );
+    return () => {
+      gone = true;
+    };
+  }, [number]);
+  return drawn && drawn.number === number ? drawn.src : null;
 }
 
 export function AccountMenu() {
-  const { user, isLoaded } = useUser();
+  const { user } = useUser();
   const clerk = useClerk();
   const [signingOut, setSigningOut] = useState(false);
 
-  if (!isLoaded || !user) return null;
-
-  const name = user.fullName || user.username || "Reader";
-  const avatar = user.hasImage ? user.imageUrl : null;
+  const card = user ? cardOf(user) : null;
+  // Clerk's photo is the Google account's, or one the reader uploaded.
+  const drawn = useDrawnPhoto(card && !card.photo ? card.number : undefined);
+  if (!card) return null;
 
   return (
-    <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger
-        aria-label={`Account menu for ${name}`}
-        className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+    <Popover.Root>
+      <Popover.Trigger
+        aria-label={`Library card of ${card.name}`}
+        title="Your library card"
+        className={cn(
+          "dark inline-flex size-11 cursor-pointer items-center justify-center rounded-full bg-background/65 text-foreground outline-none backdrop-blur-sm",
+          "transition-colors duration-[var(--duration-fast)] hover:bg-background/85 focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-background/85",
+        )}
       >
-        <Avatar src={avatar} name={name} size="sm" />
-      </DropdownMenu.Trigger>
+        <IdCard aria-hidden className="size-5" />
+      </Popover.Trigger>
 
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
+      <Popover.Portal>
+        <Popover.Content
           align="end"
-          sideOffset={10}
-          collisionPadding={12}
+          alignOffset={-8} // the padding, which leaves room for the card's shadow
+          sideOffset={8}
+          collisionPadding={4}
+          aria-label="Your library card"
           className={cn(
-            "dark z-50 w-[min(20rem,calc(100vw-1.5rem))] rounded-xl border border-border bg-card p-5 text-foreground book-shadow",
-            "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-1",
+            "dark z-50 max-h-(--radix-popover-content-available-height) w-[min(19rem,calc(100vw-1rem))] overflow-y-auto px-2 pb-2 text-foreground outline-none [scrollbar-width:none]",
+            "[&_.library-card]:shadow-[0_2px_7px_oklch(0_0_0/35%),inset_0_1px_0_oklch(1_0_0/22%)]",
+            "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-4",
             "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none",
           )}
         >
-          <div className="flex items-center gap-3.5">
-            <Avatar src={avatar} name={name} size="md" />
-            <div className="min-w-0">
-              <p className="font-serif text-[0.6875rem] tracking-[0.14em] text-muted-foreground uppercase">Signed in as</p>
-              <p className="truncate font-serif text-[1.375rem] leading-tight tracking-[-0.015em]">{name}</p>
-            </div>
-          </div>
+          <LibraryCard face={{ ...card, photo: card.photo ?? drawn }} complete />
 
-          <DropdownMenu.Separator className="my-4 h-px bg-border" />
-
-          <div className="flex flex-col gap-2.5">
-            <DropdownMenu.Item
-              className={cn(ITEM, "border border-input bg-card text-foreground data-[highlighted]:bg-muted hover:bg-muted")}
-              onSelect={() => clerk.openUserProfile({ appearance: accountMenuAppearance })}
+          <div className="mt-3 flex justify-center gap-2">
+            <Popover.Close
+              className={cn(PILL, "gap-2")}
+              onClick={() => clerk.openUserProfile({ appearance: accountMenuAppearance })}
             >
-              <UserRound aria-hidden className="size-4 text-muted-foreground" />
+              <UserRound aria-hidden className="size-4" />
               Manage account
-            </DropdownMenu.Item>
-            <DropdownMenu.Item
+            </Popover.Close>
+            <button
+              type="button"
               disabled={signingOut}
-              className={cn(ITEM, "bg-primary text-primary-foreground hover:bg-foreground data-[highlighted]:bg-foreground")}
-              onSelect={(e) => {
-                e.preventDefault(); // keep the menu open while the spinner shows
+              aria-busy={signingOut}
+              className={cn(PILL, "gap-2 disabled:cursor-progress")}
+              onClick={() => {
                 setSigningOut(true);
-                void clerk.signOut({ redirectUrl: "/sign-in" });
+                clerk.signOut({ redirectUrl: "/sign-in" }).catch(() => setSigningOut(false));
               }}
             >
               {signingOut ? <Spinner /> : <LogOut aria-hidden className="size-4" />}
-              {signingOut ? "Signing out…" : "Sign out"}
-            </DropdownMenu.Item>
+              Sign out
+            </button>
           </div>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

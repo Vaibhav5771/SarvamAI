@@ -2,28 +2,33 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { metaFor } from "@/components/shelf/bookMeta";
 import { useApi } from "@/lib/api";
 
 import type { Genre } from "../CameraController/hall";
+import { metaFor } from "../data/bookMeta";
 import type { Book } from "../scenes/InteriorScene/books";
 import { pageWidth } from "../scenes/InteriorScene/pull";
-import { type BookRecord, frontPages, openingOf, pageSize, type Printed, textPages, TYPE } from "../scenes/OpenBookScene/bookPages";
+import { type BookRecord, frontPages, markOf, openingOf, pageSize, type Printed, linesOf, textPages, TYPE, withMarks } from "../scenes/OpenBookScene/bookPages";
 import type { Marks } from "./BookActions";
 
 type Stored = { book_id: number; title: string; source: string; n_pages: number; progress?: { last_page: number; max_page: number } | null };
 type Text = { page_no: number; text: string };
+/** A sentence an answer rests on: exact offsets into a stored page. */
+export type Quote = { page_no: number; start: number; end: number; active: boolean };
 type Note = { summary: string | null; published: string | null };
 
 const CHUNK = 8; // stored pages fetched at a time
 const AHEAD = 8; // printed pages kept ready past the open ones
+const RETRY_MS = 2000;
+const BUSY_MS = 8; // the most a frame is held up
 
 const statusOf = ({ progress, n_pages }: Stored) => (!progress ? "Not started" : progress.max_page >= n_pages ? "Finished" : `On page ${progress.last_page} of ${n_pages}`);
 
 /** Everything printed in the book in hand, from the library's own records, and the reader's marks on it.
     Its summary and date are written by the model each time a book is opened, and kept nowhere.
-    Text is fetched a few pages at a time as the reader gets near it. */
-export function useBookContent(genre: Genre, book: Book, turned: number) {
+    Text is fetched a few pages at a time as the reader gets near it, and all of it once they are `reading`: where a page
+    falls depends on everything before it, and an answer may turn the book anywhere. */
+export function useBookContent(genre: Genre, book: Book, turned: number, reading: boolean, quotes: Quote[]) {
   const { apiFetch } = useApi();
   // undefined while asking, null when Smriti has no text of it
   const [stored, setStored] = useState<Stored | null | undefined>(undefined);
@@ -35,6 +40,7 @@ export function useBookContent(genre: Genre, book: Book, turned: number) {
   const [failed, setFailed] = useState<string | null>(null);
   const [ready, setReady] = useState(0); // counts up when the typeface is here, as line breaks depend on it
   const asking = useRef(false);
+  const [tries, setTries] = useState(0);
 
   const json = useCallback(
     async <T,>(path: string, init?: RequestInit): Promise<T> => {
@@ -80,14 +86,23 @@ export function useBookContent(genre: Genre, book: Book, turned: number) {
     };
   }, [json, book, genre]);
 
+  // Another typeface is another set of widths, so everything is measured again once the right one is here.
   const press = useMemo(() => {
+    void ready;
     if (typeof document === "undefined") return null;
     const family = getComputedStyle(document.documentElement).getPropertyValue("--font-literata").trim() || "serif";
     const c = document.createElement("canvas").getContext("2d");
     if (!c) return null;
     const { width } = pageSize(book, pageWidth(book));
-    return { family, width, measure: (t: string) => ((c.font = `${TYPE.weight} ${TYPE.size}px ${family}`), c.measureText(t).width) };
-  }, [book]);
+    // Remembered: a whole book has a hundred thousand words, but few different ones.
+    const known = new Map<string, number>();
+    const measure = (t: string) => {
+      let wide = known.get(t);
+      if (wide === undefined) known.set(t, (wide = ((c.font = `${TYPE.weight} ${TYPE.size}px ${family}`), c.measureText(t).width)));
+      return wide;
+    };
+    return { family, width, measure };
+  }, [book, ready]);
   useEffect(() => {
     let gone = false;
     if (press) void document.fonts.load(`${TYPE.weight} ${TYPE.size}px ${press.family}`).then(() => !gone && setReady(1), () => {});
@@ -117,30 +132,47 @@ export function useBookContent(genre: Genre, book: Book, turned: number) {
     };
   }, [stored, unreachable, text, note, book, genre]);
 
+  // Setting a whole book takes a moment, so it isn't done again when only the notes in front change.
+  const body = useMemo((): Printed[] => {
+    if (!press || !stored) return [];
+    const running = { title: book.title, author: metaFor(book.title)?.author ?? book.author, genre: genre.label };
+    return textPages(running, text, text.length < stored.n_pages, press.width, press.measure);
+  }, [press, stored, text, book, genre]);
   const pages = useMemo((): Printed[] => {
     if (!press) return [];
-    void ready;
-    const front = frontPages(record, press.width, press.measure);
-    return [...front, ...textPages(record, text, !!stored && text.length < stored.n_pages, press.width, press.measure)];
-  }, [press, record, stored, text, ready]);
+    const marks = quotes.flatMap((q) => {
+      const from = text[q.page_no - 1];
+      return from ? [markOf(q.page_no, from.text, q.start, q.end, q.active)] : [];
+    });
+    return [...frontPages(record, press.width, press.measure), ...withMarks(body, marks)];
+  }, [press, record, body, text, quotes]);
 
   // Fetch on before the reader gets there.
-  const near = !!stored && text.length > 0 && text.length < stored.n_pages && 2 * turned + AHEAD > pages.length;
+  const whole = !!stored && text.length >= stored.n_pages;
+  const near = !!stored && text.length > 0 && !whole && (reading || 2 * turned + AHEAD > pages.length);
   useEffect(() => {
-    if (!near || !stored || asking.current) return;
-    let gone = false;
+    if (!near || !stored || !press || asking.current) return;
     asking.current = true;
     const from = text.length + 1;
-    json<Text[]>(`/books/${stored.book_id}/pages?from=${from}&to=${from + CHUNK - 1}`)
-      .then((more) => !gone && setText((t) => (t.length === from - 1 ? [...t, ...more] : t)))
-      .catch(() => {}) // the next turn asks again
+    // An answer is taken whatever has been drawn since: one thrown away here would not be asked for again.
+    json<Text[]>(`/books/${stored.book_id}/pages?from=${from}&to=${reading ? stored.n_pages : from + CHUNK - 1}`)
+      .then(async (more) => {
+        // Set in lines a little at a time, between frames: the book in the picture goes on moving.
+        let since = performance.now();
+        for (const page of more) {
+          linesOf(page, press.width, press.measure);
+          if (performance.now() - since < BUSY_MS) continue;
+          await new Promise((r) => setTimeout(r));
+          since = performance.now();
+        }
+        return more;
+      })
+      .then((more) => setText((t) => (t.length === from - 1 ? [...t, ...more] : t)))
+      .catch(() => void setTimeout(() => setTries((n) => n + 1), RETRY_MS))
       .finally(() => {
         asking.current = false;
       });
-    return () => {
-      gone = true;
-    };
-  }, [near, stored, text.length, turned, json]);
+  }, [near, stored, text.length, turned, reading, tries, press, json]);
 
   const mark = useCallback(
     async (next: Marks) => {
@@ -157,5 +189,5 @@ export function useBookContent(genre: Genre, book: Book, turned: number) {
     [json, marks, book],
   );
 
-  return { pages, marks, mark, failed, href: stored ? `/read/${stored.book_id}` : null };
+  return { pages, whole, marks, mark, failed, stored: stored ?? null };
 }

@@ -2,10 +2,8 @@
 request, both questions, state billed once); a short chat call says why, since
 Prism returns probabilities with no explanation."""
 
-from sarvamai import SarvamAI
-
-import config
 from answer import LANGUAGE_NAMES, ChatUsage
+from sarvam import get_client as _get_client
 from textutil import truncate_at_sentence
 
 # Deliberately below an English style 0.9: Indian language answers clear high
@@ -25,16 +23,6 @@ FALLBACK_VERDICTS = {
     "hi-IN": "धन्यवाद, आपका जवाब मिल गया।",
     "mr-IN": "धन्यवाद, तुमचे उत्तर मिळाले.",
 }
-
-_client: SarvamAI | None = None
-
-
-def _get_client() -> SarvamAI:
-    global _client
-    if _client is None:
-        _client = SarvamAI(api_subscription_key=config.SARVAM_API_KEY)
-    return _client
-
 
 def score_reply(*, idea: str, question: str, reply: str) -> tuple[float, float, int]:
     """Returns (probability of understood, depth 0 to 3, input tokens). All

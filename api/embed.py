@@ -2,21 +2,10 @@
 sarvamai SDK has no embeddings client. Batched ~50 pages per request;
 prefixes are required (not added by the API)."""
 
-from openai import OpenAI
 
-import config
+from sarvam import get_openai as _get_client
 
 BATCH_SIZE = 50
-
-_client: OpenAI | None = None
-
-
-def _get_client() -> OpenAI:
-    global _client
-    if _client is None:
-        _client = OpenAI(api_key=config.SARVAM_API_KEY, base_url="https://api.sarvam.ai/v2")
-    return _client
-
 
 def embed_texts(prefixed_texts: list[str]) -> tuple[list[list[float]], int]:
     """Embeds already-prefixed strings, batched. Returns (vectors, total input tokens)."""

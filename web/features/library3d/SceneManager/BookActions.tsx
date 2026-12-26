@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowLeft, BookOpen, BookmarkCheck, BookmarkPlus, ChevronLeft, ChevronRight, Heart } from "lucide-react";
-import Link from "next/link";
+import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Heart } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -13,22 +12,21 @@ const QUIET =
 export type Marks = { on_shelf: boolean; favourite: boolean };
 
 type Props = {
-  /** where its text can be read; null when the library has only the book, not its text */
-  href: string | null;
+  /** its text is here to be read; the library has only the outside of most books */
+  readable: boolean;
   /** null until they are known */
   marks: Marks | null;
-  /** its text is in Smriti, so it is on every shelf already */
-  always: boolean;
   failed: string | null;
   back: boolean;
   on: boolean;
+  onRead: () => void;
   onStep: (way: 1 | -1) => void;
   onMark: (marks: Marks) => void;
   onClose: () => void;
 };
 
 /** What a reader can do with the book in their hands, kept to the edge of the picture. */
-export function BookActions({ href, marks, always, failed, back, on, onStep, onMark, onClose }: Props) {
+export function BookActions({ readable, marks, failed, back, on, onRead, onStep, onMark, onClose }: Props) {
   const label = (text: ReactNode) => <span className="max-md:sr-only">{text}</span>;
   return (
     <div className="flex animate-in flex-col items-center gap-1 delay-[2200ms] duration-700 fill-mode-both fade-in-0 motion-reduce:animate-none motion-reduce:delay-0 md:absolute md:top-1/2 md:right-[max(1rem,2.5vw)] md:-translate-y-1/2 md:items-start">
@@ -41,23 +39,12 @@ export function BookActions({ href, marks, always, failed, back, on, onStep, onM
             <ChevronRight aria-hidden className="size-4" />
           </button>
         </div>
-        {href && (
-          <Link href={href} title="Read Book" className={QUIET}>
+        {readable && (
+          <button type="button" onClick={onRead} title="Read Book" className={QUIET}>
             <BookOpen aria-hidden className="size-4" />
             {label("Read Book")}
-          </Link>
+          </button>
         )}
-        <button
-          type="button"
-          disabled={always || !marks}
-          aria-pressed={always || !!marks?.on_shelf}
-          title={always || marks?.on_shelf ? "On my shelf" : "Add to My Shelf"}
-          onClick={() => marks && onMark({ ...marks, on_shelf: !marks.on_shelf })}
-          className={cn(QUIET, always && "disabled:opacity-70")}
-        >
-          {always || marks?.on_shelf ? <BookmarkCheck aria-hidden className="size-4" /> : <BookmarkPlus aria-hidden className="size-4" />}
-          {label(always || marks?.on_shelf ? "On my shelf" : "Add to My Shelf")}
-        </button>
         <button type="button" disabled={!marks} aria-pressed={!!marks?.favourite} title={marks?.favourite ? "A favourite" : "Mark as Favourite"} onClick={() => marks && onMark({ ...marks, favourite: !marks.favourite })} className={QUIET}>
           <Heart aria-hidden className={cn("size-4", marks?.favourite && "fill-current")} />
           {label(marks?.favourite ? "A favourite" : "Mark as Favourite")}

@@ -6,14 +6,25 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { MathUtils, PerspectiveCamera, Vector2 } from "three";
 
 import hall from "../data/interior.json" with { type: "json" };
+import { DESK_HEADING, DESK_TILT, deskSpot, type Eye, seatedEye, sittingDown, TIMES } from "../scenes/AudiobookScene/desk";
 import { doorSpot, entranceSpot, EYE_HEIGHT, type Genre, headingTo, lens, READING_TILT, shortWay, tiltAt, viewingSpot, walkBetween } from "./hall";
 
 const PACE = 2.4; // metres a second
 const CADENCE = 1.85; // footsteps a second
 const AHEAD = 1.2; // metres down the path where the eyes rest while walking
 const MAX_TILT = 0.62;
+const NEAR = 0.1;
+const CLOSE = 0.02; // the headphones come past the face
+
+/** Listening to a book at the desk: sitting down to it, listening, or getting up again. */
+export type Listening = "in" | "on" | "out" | null;
 
 export type InteriorCameraProps = {
+  /** they walk to the listening desk instead of a cabinet */
+  desk: boolean;
+  listening: Listening;
+  /** they stand behind the chairs again */
+  onStood: () => void;
   /** the cabinet to walk to; null is the view from the entrance */
   target: Genre | null;
   /** the door of it they opened, counted from the left: they step up to it */
@@ -29,22 +40,24 @@ export type InteriorCameraProps = {
 
 /** The reader's own eyes in the lobby: walks to a cabinet, and looks around by dragging or with the arrow keys.
     It takes over exactly where AnimationController's walk through the doors ends, so nothing jumps. */
-export function InteriorCamera({ target, door, trip, still, onArrive, onLook }: InteriorCameraProps) {
+export function InteriorCamera({ target, door, desk, listening, trip, still, onArrive, onLook, onStood }: InteriorCameraProps) {
   const get = useThree((s) => s.get);
   // Plain numbers, so GSAP can tween them.
   const pose = useRef({ x: hall.stand.x, z: hall.stand.z, yaw: 0, pitch: 0, gait: 0, steps: 0 });
   const walking = useRef(false);
   const last = useRef<Genre | null>(null);
-  const told = useRef({ still, onArrive, onLook });
+  /** from where they sat down, and how far they have */
+  const seat = useRef<{ from: Eye | null; s: number }>({ from: null, s: 0 });
+  const told = useRef({ still, onArrive, onLook, onStood });
   useLayoutEffect(() => {
-    told.current = { still, onArrive, onLook };
+    told.current = { still, onArrive, onLook, onStood };
   });
 
   useLayoutEffect(() => {
     const { camera, invalidate } = get();
     if (!(camera instanceof PerspectiveCamera)) return;
     camera.clearViewOffset(); // the login page slides its picture beside the form
-    camera.near = 0.1;
+    camera.near = NEAR;
     camera.far = 400;
     camera.updateProjectionMatrix();
     invalidate();
@@ -56,12 +69,12 @@ export function InteriorCamera({ target, door, trip, still, onArrive, onLook }: 
     const aspect = size.width / size.height;
     const p = pose.current;
     const from = new Vector2(p.x, p.z);
-    const to = !target ? entranceSpot() : door === null ? viewingSpot(target, aspect) : doorSpot(target, door, aspect);
+    const to = desk ? deskSpot() : !target ? entranceSpot() : door === null ? viewingSpot(target, aspect) : doorSpot(target, door, aspect);
     const path = walkBetween(from, to);
     const length = path.getLength();
     const seconds = MathUtils.clamp(length / PACE, 1.5, 6);
     const startYaw = p.yaw;
-    const endYaw = shortWay(startYaw, MathUtils.degToRad(target?.facing ?? 0));
+    const endYaw = shortWay(startYaw, desk ? DESK_HEADING : MathUtils.degToRad(target?.facing ?? 0));
     let wayYaw = startYaw;
     // A step or two before the same cabinet is taken with the eyes on its shelves.
     const stepping = target !== null && last.current === target && length < 3;
@@ -92,14 +105,42 @@ export function InteriorCamera({ target, door, trip, still, onArrive, onLook }: 
           p.yaw = MathUtils.lerp(MathUtils.lerp(startYaw, wayYaw, MathUtils.smoothstep(walk.t, 0, 0.35)), endYaw, MathUtils.smoothstep(walk.t, stepping ? 0 : 0.45, 1));
         },
       })
-      .to(p, { pitch: !target ? 0 : door === null ? tiltAt(target, to, aspect) : READING_TILT, duration: seconds * 0.6, ease: "sine.inOut" }, 0)
+      .to(p, { pitch: desk ? DESK_TILT : !target ? 0 : door === null ? tiltAt(target, to, aspect) : READING_TILT, duration: seconds * 0.6, ease: "sine.inOut" }, 0)
       .to(p, { steps: `+=${seconds * CADENCE}`, duration: seconds, ease: "none" }, 0)
       .to(p, { gait: 1, duration: seconds * 0.3, ease: "sine.inOut" }, 0)
       .to(p, { gait: 0, duration: seconds * 0.35, ease: "sine.inOut" }, seconds * 0.65);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) tl.progress(1);
     invalidate();
     return () => void tl.kill();
-  }, [get, target, door, trip]);
+  }, [get, target, desk, door, trip]);
+
+  // Into the chair and out of it again, from wherever they are on the way.
+  useEffect(() => {
+    if (listening !== "in" && listening !== "out") return;
+    const { size, camera, invalidate } = get();
+    const p = pose.current;
+    const here = seat.current;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let tween: gsap.core.Tween;
+    if (listening === "in") {
+      gsap.killTweensOf(p);
+      here.from ??= { x: p.x, z: p.z, y: EYE_HEIGHT, yaw: p.yaw, pitch: p.pitch, fov: camera instanceof PerspectiveCamera ? camera.fov : lens(size.width / size.height) };
+      tween = gsap.to(here, { s: 1, duration: still ? 0 : TIMES.sit * (1 - here.s), ease: "sine.inOut", onUpdate: invalidate });
+    } else
+      tween = gsap.to(here, {
+        s: 0,
+        duration: still ? 0 : TIMES.stand * here.s,
+        delay: still ? 0 : TIMES.rise,
+        ease: "sine.inOut",
+        onUpdate: invalidate,
+        onComplete: () => {
+          here.from = null;
+          told.current.onStood();
+        },
+      });
+    invalidate();
+    return () => void tween.kill();
+  }, [get, listening]);
 
   useEffect(() => {
     const { gl, invalidate } = get();
@@ -110,7 +151,7 @@ export function InteriorCamera({ target, door, trip, still, onArrive, onLook }: 
 
     const turn = (yaw: number, pitch: number) => {
       const p = pose.current;
-      if (walking.current || told.current.still) return;
+      if (walking.current || told.current.still || seat.current.from) return;
       if (!turning?.parent) Object.assign(want, { yaw: p.yaw, pitch: p.pitch }); // at rest: start from where the head is
       want.yaw += yaw;
       want.pitch = MathUtils.clamp(want.pitch + pitch, -MAX_TILT, MAX_TILT);
@@ -156,14 +197,27 @@ export function InteriorCamera({ target, door, trip, still, onArrive, onLook }: 
 
   useFrame(({ camera, size }) => {
     if (!(camera instanceof PerspectiveCamera)) return;
+    const { from, s } = seat.current;
+    if (from) {
+      const eye = sittingDown(from, seatedEye(size.width, size.height), s);
+      camera.position.set(eye.x, eye.y, eye.z);
+      camera.rotation.set(eye.pitch, eye.yaw, 0, "YXZ");
+      if (camera.fov !== eye.fov || camera.near !== CLOSE) {
+        camera.fov = eye.fov;
+        camera.near = CLOSE;
+        camera.updateProjectionMatrix();
+      }
+      return;
+    }
     const { x, z, yaw, pitch, gait, steps } = pose.current;
     const foot = steps * Math.PI;
     const sway = Math.sin(foot) * 0.018 * gait;
     camera.position.set(x + Math.cos(yaw) * sway, EYE_HEIGHT - Math.cos(foot * 2) * 0.02 * gait, z - Math.sin(yaw) * sway);
     camera.rotation.set(pitch, yaw, 0, "YXZ");
     const fov = lens(size.width / size.height);
-    if (camera.fov !== fov) {
+    if (camera.fov !== fov || camera.near !== NEAR) {
       camera.fov = fov;
+      camera.near = NEAR;
       camera.updateProjectionMatrix();
     }
   });

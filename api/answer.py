@@ -7,21 +7,9 @@ import json
 import re
 from typing import NamedTuple
 
-from sarvamai import SarvamAI
-
-import config
 from personas import persona_block
+from sarvam import get_client as _get_client
 from textutil import locate_quote, merge_overlaps
-
-_client: SarvamAI | None = None
-
-
-def _get_client() -> SarvamAI:
-    global _client
-    if _client is None:
-        _client = SarvamAI(api_subscription_key=config.SARVAM_API_KEY)
-    return _client
-
 
 ANSWER_SCHEMA = {
     "type": "json_schema",
@@ -67,12 +55,12 @@ MODES = ("why", "meant", "argue")
 DEFAULT_MODE = "meant"
 MODE_LINES = {
     "why": (
-        "Explain, as the author, why you wrote what is on these pages. Stay with "
-        "what the pages show you were working on."
+        "Say why the author wrote what is on these pages, as far as the pages "
+        "themselves show it."
     ),
-    "meant": "Explain, as the author, what you meant by the passage the reader is on.",
+    "meant": "Say in plain words what the author means by the passage the reader is on.",
     "argue": (
-        "Politely disagree with, or test, the reader's view using your own words "
+        "Politely disagree with, or test, the reader's view using the author's words "
         "from the pages. Never invent an objection the pages do not support."
     ),
 }
@@ -81,6 +69,14 @@ MODE_LINES = {
 def normalize_mode(mode: object) -> str:
     return mode if isinstance(mode, str) and mode in MODES else DEFAULT_MODE
 
+
+WHOLE_BOOK_LINE = (
+    "This question is about the book as a whole, and these are only some of its pages. "
+    "Answer from them alone. If asked for a quote, choose the most striking sentence by the "
+    "author here, put it in quotes, and say in the answer what it means. Never say that a line is "
+    "famous or the best known: the pages can't show that. Skip contents lists, translator's "
+    "notes and introductions when the author's own words are there."
+)
 
 LANGUAGE_NAMES = {"hi-IN": "Hindi", "mr-IN": "Marathi", "en-IN": "English"}
 
@@ -117,7 +113,16 @@ def generate_answer(
     *,
     lang: str = "en-IN",
     mode: str = DEFAULT_MODE,
+    earlier: tuple[str, str] | None = None,
+    whole: bool = False,
 ) -> GeneratedAnswer:
+    """`earlier` is the last question and answer, given when this one leans on it."""
+    before = (
+        f"Earlier in this conversation\nReader: {earlier[0]}\nYou: {earlier[1]}\n"
+        "Now go further than that: never say the same thing again.\n\n"
+        if earlier
+        else ""
+    )
     excerpts_block = "\n\n".join(f"[page {e['page_no']}] {e['text']}" for e in excerpts)
     mode = normalize_mode(mode)
 
@@ -134,14 +139,15 @@ def generate_answer(
                     f"You answer questions about the book '{book_title}' using only "
                     "the excerpts the user provides. Never use outside knowledge. "
                     f"{persona_block(book_title)} {MODE_LINES[mode]} "
-                    "Write the answer in the first person. Put the verbatim sentences "
+                    "Put the verbatim sentences "
                     "that support your answer in quotes ONLY (one to three). The "
                     "answer field must never contain quotation marks, and must not "
                     "repeat or copy any quoted sentence: say it in your own words. "
                     "reading defaults to false. Set it to true ONLY if the answer "
-                    "claims something about your own motives, feelings or "
+                    "claims something about the author's motives, feelings or "
                     "circumstances that the excerpts do not say (for example, "
-                    "\"I wrote this because I was lonely\" when no excerpt says so). "
+                    "\"Thoreau wrote this because he was lonely\" when no excerpt "
+                    "says so). "
                     "Explaining or restating what the excerpts say is NOT reading. "
                     "Never mention the reading field in the answer."
                 ),
@@ -149,9 +155,12 @@ def generate_answer(
             {
                 "role": "user",
                 # Dynamic tail: changes every call, so it goes last.
-                "content": f"Excerpts:\n{excerpts_block}\n\nQuestion: {question}\n\n"
+                "content": f"Excerpts:\n{excerpts_block}\n\n{before}Question: {question}\n\n"
+                    f"{WHOLE_BOOK_LINE + chr(10) * 2 if whole else ''}"
                     f"Write the answer field in {LANGUAGE_NAMES.get(lang, 'English')}, in its "
-                    "native script, under 250 characters. Keep every quote exactly as "
+                    "native script, in two or three short sentences, under 220 characters in "
+                    "all. It is spoken aloud, so say the author's words in your own words and "
+                    "in that language: no quotation marks, no quoted sentence. The quotes field is the opposite: copy every quote exactly as "
                     "it appears in the excerpts, untranslated. In turn_back, in the same language "
                     "and under 120 characters, ask the reader one question that makes them "
                     "apply this idea: name a recent or coming situation from everyday life and ask "

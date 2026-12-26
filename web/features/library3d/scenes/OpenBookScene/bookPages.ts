@@ -1,5 +1,5 @@
 import type { Book } from "../InteriorScene/books";
-import { type Line, paginate, setLines } from "./typeset.ts";
+import { letters, type Line, paginate, setLines } from "./typeset.ts";
 
 /** What the library knows about a book. Whatever is missing is left off the page. */
 export type BookRecord = {
@@ -27,7 +27,10 @@ export type Printed =
   | { kind: "half"; record: BookRecord }
   | { kind: "facts"; record: BookRecord; rows: [string, string][] }
   | { kind: "about"; record: BookRecord; quote: boolean; lines: Line[]; rows: [string, string][] }
-  | { kind: "text"; record: BookRecord; lines: Line[]; folio: string };
+  | { kind: "text"; record: BookRecord; lines: Line[]; folio: string; marks?: Mark[] };
+
+/** Words to light on stored page `no`, from one letter of it to another. The active one is the brightest. */
+export type Mark = { no: number; from: number; to: number; active: boolean };
 
 /** Pixels of a printed page. Its width follows the book's. */
 export const PAGE_HEIGHT = 1400;
@@ -68,15 +71,58 @@ export function frontPages(record: BookRecord, width: number, measure: (t: strin
   ];
 }
 
+type Stored = { page_no: number; text: string };
+type Measure = (t: string) => number;
+const set = new WeakMap<Stored, { width: number; measure: Measure; lines: Line[] }>();
+
+/** One stored page in lines. Remembered, as a book is put together again whenever more of it comes. */
+export function linesOf(stored: Stored, width: number, measure: Measure): Line[] {
+  const known = set.get(stored);
+  if (known?.width === width && known.measure === measure) return known.lines;
+  let at = 0;
+  const lines = setLines(stored.text, width * (1 - 2 * TYPE.side), measure, TYPE.indent, stored.page_no > 1).map((l) => {
+    const line = { ...l, no: stored.page_no, at };
+    at += letters(l.text);
+    return line;
+  });
+  set.set(stored, { width, measure, lines });
+  return lines;
+}
+
 /** Pages of the book itself, one running text. A printed page carries the numbers of the stored pages it shows, which
     are the numbers the reader and its answers use. While `more` is to come, a page not yet full is held back. */
-export function textPages(record: BookRecord, stored: { page_no: number; text: string }[], more: boolean, width: number, measure: (t: string) => number): Printed[] {
-  const lines = stored.flatMap(({ page_no, text }, i) => setLines(text, width * (1 - 2 * TYPE.side), measure, TYPE.indent, i > 0).map((l) => ({ ...l, no: page_no })));
+export function textPages(record: BookRecord, stored: Stored[], more: boolean, width: number, measure: Measure): Printed[] {
+  const lines = stored.flatMap((s) => linesOf(s, width, measure));
   const pages = paginate(lines, FULL).map((l): Printed => {
     const [from, to] = [l[0].no, l[l.length - 1].no];
     return { kind: "text", record, lines: l, folio: from === to ? `${from}` : `${from}–${to}` };
   });
   return more ? pages.slice(0, -1) : pages;
+}
+
+/** Where a quote stands. Its offsets are into the stored page, before any setting. */
+export const markOf = (no: number, stored: string, start: number, end: number, active: boolean): Mark => ({ no, from: letters(stored.slice(0, start)), to: letters(stored.slice(0, end)), active });
+
+export const touches = (l: Line, m: Mark) => l.no === m.no && l.at !== undefined && l.at < m.to && l.at + letters(l.text) > m.from;
+
+/** The same pages with quotes lit. A page without one stays the very same object, so it isn't printed again. */
+export function withMarks(pages: Printed[], marks: Mark[]): Printed[] {
+  if (!marks.length) return pages;
+  return pages.map((p) => {
+    if (p.kind !== "text") return p;
+    const own = marks.filter((m) => p.lines.some((l) => touches(l, m)));
+    return own.length ? { ...p, marks: own } : p;
+  });
+}
+
+/** The printed page to open for stored page `no`: the last one that starts on it or before it. Saving the page it
+    starts on and coming back leads here again. */
+export function printedAt(pages: Printed[], no: number): number {
+  let found = pages.findIndex((p) => p.kind === "text");
+  pages.forEach((p, i) => {
+    if (p.kind === "text" && (p.lines[0].no ?? 0) <= no) found = i;
+  });
+  return found;
 }
 
 /** The first real sentences of a book, past its title and contents. */

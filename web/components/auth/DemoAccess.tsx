@@ -61,14 +61,14 @@ export function DemoAccess({ ref, onBack }: { ref?: Ref<Taking>; onBack: () => v
   if (done)
     return (
       <>
-        <StepHeading title="The door is opening…" sub="Opening the guest shelf." />
+        <StepHeading title="Here is your card" sub="It opens the library. Walk straight in." />
         <StatusCard dot>Signed in.</StatusCard>
       </>
     );
 
   return (
     <div className="animate-page-in-right">
-      <StepHeading title="The guest card" sub="For judges and visitors: opens a shelf with books already on it. No password needed." />
+      <StepHeading title="The guest card" sub="For judges and visitors: walk straight into the library. No password needed." />
       <div className="flex flex-col gap-4">
         <ErrorText message={error} />
         <Button type="button" onClick={enter} busy={busy} busyLabel="Checking the card…">

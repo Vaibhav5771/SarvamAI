@@ -39,7 +39,7 @@ const FILTERS = [
   { value: "not_found", label: "Not in book" },
 ];
 
-const EYEBROW = "font-serif text-[0.6875rem] tracking-[0.14em] text-muted-foreground uppercase";
+const EYEBROW = "text-[0.8125rem] font-medium text-muted-foreground";
 const FIELD =
   "h-9 w-full rounded-lg border border-input bg-card px-3 text-[0.8125rem] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
@@ -128,8 +128,8 @@ export function HistoryRail({ bookId, refreshKey, onJump, onReplay }: HistoryRai
 
       <ul className="flex flex-col divide-y divide-border border-y border-border">
         {turns.length === 0 && (
-          <li className="py-4 font-serif text-[0.9375rem] leading-relaxed text-muted-foreground">
-            Nothing asked yet. Hold the mic and ask this page anything.
+          <li className="py-4 text-[0.9375rem] leading-relaxed text-muted-foreground">
+            Nothing asked yet. Tap the sphere and ask Smriti anything about this book.
           </li>
         )}
         {turns.map((turn) => {
@@ -151,14 +151,14 @@ export function HistoryRail({ bookId, refreshKey, onJump, onReplay }: HistoryRai
                 <span
                   lang={ind.lang}
                   className={cn(
-                    "line-clamp-2 font-serif text-[0.9375rem] leading-snug text-foreground",
+                    "line-clamp-2 text-[0.9375rem] leading-snug text-foreground",
                     !page && "text-muted-foreground",
                     ind.className,
                   )}
                 >
                   {turn.question}
                 </span>
-                <span className="mt-1 block font-serif text-[0.6875rem] tracking-[0.14em] text-muted-foreground uppercase tabular-nums group-enabled:group-hover:text-foreground">
+                <span className="mt-1 block text-xs text-muted-foreground tabular-nums group-enabled:group-hover:text-foreground">
                   {page ? `Page ${page}` : "Not in this book"}
                 </span>
               </button>
@@ -170,8 +170,8 @@ export function HistoryRail({ bookId, refreshKey, onJump, onReplay }: HistoryRai
       <div className="flex flex-col gap-2.5">
         <p className={EYEBROW}>What you understood</p>
         {memories.length === 0 && (
-          <p className="font-serif text-[0.9375rem] leading-relaxed text-muted-foreground">
-            Answer the book back, and what you understood is kept here.
+          <p className="text-[0.9375rem] leading-relaxed text-muted-foreground">
+            Answer what Smriti asks you, and what you understood is kept here.
           </p>
         )}
         <ul className="flex flex-col gap-3">
@@ -196,7 +196,7 @@ export function HistoryRail({ bookId, refreshKey, onJump, onReplay }: HistoryRai
                   >
                     <textarea
                       aria-label="Correct this in your own words"
-                      className={cn(FIELD, "min-h-20 resize-y py-2 font-serif leading-relaxed")}
+                      className={cn(FIELD, "min-h-20 resize-y py-2 leading-relaxed")}
                       maxLength={500}
                       onChange={(e) => setEditing({ id: memory.id, fact: e.target.value })}
                       value={editing.fact}
@@ -217,7 +217,7 @@ export function HistoryRail({ bookId, refreshKey, onJump, onReplay }: HistoryRai
                   </form>
                 ) : (
                   <>
-                    <p lang={ind.lang} className={cn("font-serif text-[0.9375rem] leading-relaxed", ind.className)}>
+                    <p lang={ind.lang} className={cn("text-[0.9375rem] leading-relaxed", ind.className)}>
                       {memory.fact}
                     </p>
                     <div className="flex items-center gap-3 text-[0.75rem]">
@@ -226,7 +226,7 @@ export function HistoryRail({ bookId, refreshKey, onJump, onReplay }: HistoryRai
                         <button
                           type="button"
                           onClick={() => onJump(memory.page!)}
-                          className="cursor-pointer font-serif text-[0.6875rem] tracking-[0.14em] text-muted-foreground uppercase tabular-nums hover:text-foreground"
+                          className="cursor-pointer text-xs text-muted-foreground tabular-nums hover:text-foreground"
                         >
                           Page {memory.page}
                         </button>

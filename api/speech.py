@@ -9,14 +9,17 @@ browser's own speechSynthesis instead of going silent.
 
 import base64
 import hashlib
+import os
 import sqlite3
+import tempfile
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 
 import config
+from sarvam import get_client as _get_client
 
 AUDIO_DIR = Path(__file__).resolve().parent / "data" / "audio"
 AUDIO_DIR.mkdir(parents=True, exist_ok=True)
@@ -31,16 +34,6 @@ SPEAKERS = {
     "mr-IN": "ishita_mr_conversational",
     "en-IN": "simran_en_customer",
 }
-
-_client: SarvamAI | None = None
-
-
-def _get_client() -> SarvamAI:
-    global _client
-    if _client is None:
-        _client = SarvamAI(api_subscription_key=config.SARVAM_API_KEY)
-    return _client
-
 
 def transcribe(audio_bytes: bytes, *, language_code: str | None = None) -> dict:
     """Returns {"transcript", "language_code"}. REST caps at 30s; the
@@ -110,6 +103,64 @@ def synthesize(conn: sqlite3.Connection, *, text: str, language_code: str) -> di
     )
     conn.commit()
     return {"engine": "sarvam", "audio_url": f"/audio/{hash_}", "text": text, "billed_chars": len(text)}
+
+
+def is_kept(conn: sqlite3.Connection, *, text: str, language_code: str, speaker: str) -> bool:
+    """Has this been made already, so that hearing it is free?"""
+    return _cached_path(conn, _audio_hash(text, speaker, language_code)) is not None
+
+
+def register(conn: sqlite3.Connection, *, text: str, language_code: str, speaker: str | None = None) -> dict:
+    """Same answer as synthesize(), but the sound is only made when somebody
+    asks for its address (stream()). A clip nobody hears costs nothing."""
+    speaker = speaker or speaker_for(language_code)
+    hash_ = _audio_hash(text, speaker, language_code)
+    if config.TTS_ENGINE != "sarvam" and not _cached_path(conn, hash_):
+        return {"engine": "device", "audio_url": None, "text": text, "billed_chars": 0}
+    conn.execute(
+        "INSERT OR IGNORE INTO audio (hash, text, speaker, language_code, path, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (hash_, text, speaker, language_code, str(AUDIO_DIR / f"{hash_}.wav"),
+         datetime.now(timezone.utc).isoformat()),
+    )
+    conn.commit()
+    return {"engine": "sarvam", "audio_url": f"/audio/{hash_}", "text": text, "billed_chars": 0}
+
+
+def stream(clip: sqlite3.Row) -> Iterator[bytes]:
+    """Makes a registered clip, passing the WAV on as it arrives and keeping a
+    copy. The first piece is waited for here, so a refusal from Sarvam raises
+    before any response has begun."""
+    pieces = iter(
+        _get_client().text_to_speech.convert_stream(
+            text=clip["text"],
+            language_code=clip["language_code"],
+            model=TTS_MODEL,
+            speaker=clip["speaker"],
+            enable_preprocessing=True,
+            output_audio_codec="wav",
+            request_options={"max_retries": 0},  # the reader is waiting; the device voice is ready
+        )
+    )
+    return _keep(next(pieces), pieces, Path(clip["path"]))
+
+
+def _keep(first: bytes, rest: Iterator[bytes], path: Path) -> Iterator[bytes]:
+    """The copy takes its real name only once it is whole."""
+    fd, part = tempfile.mkstemp(dir=path.parent, suffix=".part")
+    try:
+        with os.fdopen(fd, "wb") as out:
+            out.write(first)
+            yield first
+            for piece in rest:
+                out.write(piece)
+                yield piece
+        try:
+            os.replace(part, path)
+        except OSError:  # Windows, while another reader has the same clip open: theirs is as good
+            pass
+    finally:
+        Path(part).unlink(missing_ok=True)
 
 
 def warm_not_found_cache(conn: sqlite3.Connection, texts: dict[str, str]) -> None:

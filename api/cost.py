@@ -16,6 +16,7 @@ PRICE_INR_PER_UNIT: dict[tuple[str, str], float] = {
     ("sarvam-prism", "input_tokens"): 4 / 1_000_000,
     ("speech-to-text", "seconds"): 0.435 / 60,  # midpoint ₹0.38-0.49/min
     ("text-to-speech", "chars"): 2.80 / 1_000,  # midpoint ₹2.60-3.00/1,000 chars
+    ("audiobook", "chars"): 2.80 / 1_000,  # the same voice service, counted apart: it has a daily limit
     ("doc-ai-parse", "pages"): 0.4375,  # midpoint ₹0.375-0.50/page
 }
 
