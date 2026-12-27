@@ -13,6 +13,7 @@ from clerk_backend_api import AuthenticateRequestOptions, Clerk
 from fastapi import Depends, HTTPException, Request
 
 import config
+from books_repo import get_book, may_read
 from deps import get_db
 
 _clerk = Clerk(bearer_auth=config.CLERK_SECRET_KEY)
@@ -44,3 +45,12 @@ def user_id_of(request, db: sqlite3.Connection) -> str:
     )
     db.commit()
     return user_id
+
+
+def readable_book(book_id: int, user_id: str = Depends(get_current_user_id), db: sqlite3.Connection = Depends(get_db)) -> dict:
+    """Stands before every route of one book: the library's own, or one this reader brought. Of anybody
+    else's they aren't even told that it exists."""
+    book = get_book(db, book_id)
+    if not may_read(book, user_id):
+        raise HTTPException(status_code=404, detail="book not found")
+    return book

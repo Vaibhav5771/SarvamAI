@@ -5,16 +5,20 @@ import sqlite3
 
 
 def insert_book(conn: sqlite3.Connection, *, title: str, source: str, pages: list[str]) -> int:
+    """One of the library's own. Books readers bring come in through uploads.py."""
     cur = conn.execute(
         "INSERT INTO books (title, source, owner_user_id, n_pages) VALUES (?, ?, NULL, ?)",
         (title, source, len(pages)),
     )
-    book_id = cur.lastrowid
-    for page_no, text in enumerate(pages, start=1):
-        # Gutenberg plain text has no real page numbers of its own — our
-        # pagination IS the source for it, unlike a PDF upload (P10) where
-        # source_page must preserve the file's real printed page number.
-        source_page = str(page_no)
+    # Gutenberg plain text has no real page numbers of its own: our pagination IS
+    # the source for it, unlike a PDF, whose own page labels are kept.
+    store_pages(conn, cur.lastrowid, [(str(n), text) for n, text in enumerate(pages, start=1)])
+    return cur.lastrowid
+
+
+def store_pages(conn: sqlite3.Connection, book_id: int, pages: list[tuple[str, str]]) -> None:
+    """(source_page, text) in order."""
+    for page_no, (source_page, text) in enumerate(pages, start=1):
         conn.execute(
             "INSERT INTO pages (book_id, page_no, source_page, text) VALUES (?, ?, ?, ?)",
             (book_id, page_no, source_page, text),
@@ -24,19 +28,33 @@ def insert_book(conn: sqlite3.Connection, *, title: str, source: str, pages: lis
             (book_id, page_no, text),
         )
     conn.commit()
-    return book_id
 
 
-def list_books(conn: sqlite3.Connection) -> list[dict]:
-    rows = conn.execute("SELECT id, title, source, n_pages FROM books ORDER BY id").fetchall()
+_FIELDS = "id, title, source, owner_user_id, n_pages, author, genre, about, lang, on_shelf, audiobook, state, pages_done, problem"
+
+
+def list_books(conn: sqlite3.Connection, user_id: str | None = None) -> list[dict]:
+    """The library's own, and those this reader brought and saved. Never anybody else's."""
+    rows = conn.execute(
+        f"SELECT {_FIELDS} FROM books WHERE owner_user_id IS NULL OR (owner_user_id = ? AND state = 'saved') ORDER BY id", (user_id,)
+    ).fetchall()
     return [dict(r) for r in rows]
 
 
 def get_book(conn: sqlite3.Connection, book_id: int) -> dict | None:
-    row = conn.execute(
-        "SELECT id, title, source, n_pages FROM books WHERE id = ?", (book_id,)
-    ).fetchone()
+    """Whoever's it is: a route asks deps.readable_book first."""
+    row = conn.execute(f"SELECT {_FIELDS} FROM books WHERE id = ?", (book_id,)).fetchone()
     return dict(row) if row else None
+
+
+def may_read(book: dict | None, user_id: str) -> bool:
+    return book is not None and book["owner_user_id"] in (None, user_id)
+
+
+def known_as(book: dict) -> str:
+    """The title under which the library knows more about a book (personas.py, narration.py). A reader's own "The Prince"
+    is another edition, so it is known by none."""
+    return book["title"] if book["owner_user_id"] is None else ""
 
 
 def get_pages(conn: sqlite3.Connection, book_id: int, from_page: int, to_page: int) -> list[dict]:

@@ -16,20 +16,23 @@ export const LANGUAGES = [
 const KEPT_LANGUAGE = "smriti:language";
 
 type Options = {
-  bookId: string;
-  atPage: number | null;
+  /** null in the hall, where the call is about the whole library */
+  bookId: string | null;
+  atPage?: number | null;
+  /** where in the hall they stand; see SPOTS in api/hall_guide.py */
+  spot?: string;
   /** the page is being read out to them, so "that" is what was just said */
   listening?: boolean;
   onTurn: (turn: Turn) => void;
   onNote: (note: Note) => void;
 };
 
-/** A call about the open book, for the page to draw. */
-export function useCall({ bookId, atPage, listening = false, onTurn, onNote }: Options) {
+/** A call about the open book, or about the hall, for the page to draw. */
+export function useCall({ bookId, atPage = null, spot, listening = false, onTurn, onNote }: Options) {
   const { apiFetch, apiSocket } = useApi();
   const [engine] = useState(() => new CallEngine(bookId));
   const [call, setCall] = useState<Call>(IDLE);
-  const [lang, setLangState] = useState("hi-IN");
+  const [lang, setLangState] = useState(bookId === null ? "en-IN" : "hi-IN");
   const [mode, setMode] = useState<Mode>("meant");
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
@@ -38,7 +41,7 @@ export function useCall({ bookId, atPage, listening = false, onTurn, onNote }: O
     engine.attach({
       fetch: apiFetch,
       socket: apiSocket,
-      about: () => ({ lang, mode, at_page: atPage, listening }),
+      about: () => (bookId === null ? { lang, at: spot } : { lang, mode, at_page: atPage, listening }),
       onTurn: (turn) => {
         if (turn.kind === "question") {
           setAnswer(turn);
@@ -55,12 +58,14 @@ export function useCall({ bookId, atPage, listening = false, onTurn, onNote }: O
   // Also when Next only hides this page: the microphone must not stay open behind another one.
   useLayoutEffect(() => () => engine.end(), [engine]);
 
-  useLayoutEffect(() => {
+  /** Take up the language chosen last, here or in another call. */
+  const recall = useCallback(() => {
     const kept = localStorage.getItem(KEPT_LANGUAGE);
-    // The server can't know it, so it is read once the page is in the browser.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (LANGUAGES.some((l) => l.code === kept)) setLangState(kept!);
   }, []);
+  // The server can't know it, so it is read once the page is in the browser.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useLayoutEffect(recall, [recall]);
 
   const setLang = useCallback(
     (code: string) => {
@@ -71,7 +76,7 @@ export function useCall({ bookId, atPage, listening = false, onTurn, onNote }: O
     [engine],
   );
 
-  return { engine, call, lang, setLang, mode, setMode, answer, verdict };
+  return { engine, call, lang, setLang, recall, mode, setMode, answer, verdict };
 }
 
 export type CallView = ReturnType<typeof useCall>;

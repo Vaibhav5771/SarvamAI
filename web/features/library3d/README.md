@@ -13,7 +13,9 @@ A new scene continues from where the last one leaves the reader. It never adds a
 | 4 | Choose a genre, walk to it, click a door, see its books | `GenreCabinet`, `CabinetDoors`, `doors.ts`, `SpineTitles`, `CameraController/InteriorCamera.tsx` |
 | 5 | Point at a titled book and it leans out; click and it comes to the reader | `BookTargets`, `BookTag`, `books.ts`, `pull.ts`, `bookModel.ts`, `SceneManager/BookControls.tsx` |
 | 6 | In the hands it opens like a hardcover, its facts printed on the first spread; its pages turn, and it goes home | `scenes/OpenBookScene/`, `SceneManager/BookDetails.tsx`, `BookActions.tsx`, `useBookContent.ts` |
-| 7 | Sit down at the first reading table, put on headphones, and hear Smriti's books on a tablet | `scenes/AudiobookScene/`, `../audiobooks/` |
+| Guide | Smriti waits over a stand by the doors, comes to the reader, and goes everywhere with them | `scenes/InteriorScene/GuideStand.tsx`, `guide.ts`, `SceneManager/LibraryGuide.tsx`, `../assistant/` |
+| 7 | Sit down at any of the four seats of the reading tables, put on headphones, and hear Smriti's books on a tablet | `scenes/AudiobookScene/`, `../audiobooks/` |
+| Front desk | Bring a PDF to the computer on the front desk: it is bound into a book, Smriti fills in its card, and it is kept on My Shelf, on the tablets, or both | `scenes/FrontDeskScene/`, `../uploads/` |
 
 "Read Book", or turning into the text, starts the reading: the book moves over, and Smriti's panel takes the place of the
 actions (`SceneManager/ReadingPanel.tsx`). There is no other place to read: the shelf page and the reader page were removed on
@@ -74,14 +76,33 @@ a walk), `arrived`, `settled` (standing still before a door), `pointed` and `boo
 - `callMachine.ts` decides everything that happens in a call, as plain data, and is tested. `engine.ts` carries it out: microphone, socket, voice.
   React only draws (`useCall.ts`, `CallPanel.tsx`).
 - The browser needs a tap before it opens a microphone or plays sound, so a call never starts by itself.
-- One sphere and one microphone, ever. Putting the book back or leaving the hall ends the call, also when Next only hides the page.
+- One sphere to be seen and one microphone, ever. Putting the book back or leaving the hall ends the call, also when Next only hides the page.
 - The sphere's colours are the `--sphere-*` tokens in `globals.css`. Never amber: that is the cited sentence's (spec 0001).
 - `isEcho()` keeps Smriti from answering herself on loud speakers.
+
+## The guide (`SceneManager/LibraryGuide.tsx`, `api/hall_guide.py`)
+
+- The user decided (27 Dec): the same sphere in a clear glass ball; it waits over a futuristic stand left of the doors, then floats at the lower
+  left; it talks about the library, books, authors and reading and declines the rest; "take me to Mystery" walks there and opens no
+  door; a place is introduced aloud on the first visit, and in one written line after that.
+- On the stand and in flight she is drawn in the hall's canvas (`GuideStand.tsx`). Then the page's own small canvas takes over at the same place and
+  size, as the hall's is drawn only on demand and she never stops moving. `sight` in `guide.ts` tells her how the reader moves.
+- The stand is made in the page, so it needs no bake. It is in `BLOCKS` in `hall.ts`, so every walk goes round it (`guide` in `interior.json`).
+- `placeOf()` says where the reader is, and null while they walk. Her words for each place are in `api/hall_guide.py`, in three languages.
+- An introduction (`tell` in `callMachine.ts`) is never spoken over the reader or in place of an answer: it waits, and only the newest is kept.
+  After a refresh the browser allows no sound until the first tap, so until then it is only written.
+- Reading or sitting down ends her call and hands over to the panel or the tablet; she glides to the panel's sphere.
+- The cross on her globe sends her back to her stand (`wantedHere` in `LibraryBackdrop.tsx`): her call ends, and she stays away through every place until
+  "Call Smriti", or a click on her there, brings her to where the reader is. Only for this visit: a new one starts with her welcome.
+- From afar she flies over the cabinets (`bendOver()`), and ends nearer to the eyes than any open door.
+- Nothing said in the hall is stored. The page sends the last question and answer along.
 
 ## The listening desk (scene 7, `scenes/AudiobookScene/` and `../audiobooks/`)
 
 - The user decided (27 Dec): first person all through, no character; the book's own words in English, or translated into Hindi or
   Marathi; the listener is asked before every new page; only books that have text, and any that is imported is there by itself.
+- Four seats, the same things at each in its own colours: `DESKS` in `screen.ts` has the looks and ids, `PLACES` in `desk.ts` where they are. Lamps are
+  neutral white, so colours are given as they look. A seat is chosen by clicking its things; the user had the colour buttons for it removed.
 - `listening` in `LibraryBackdrop.tsx`: `in` (sitting down, headphones on), `on`, `out`. The camera (`InteriorCamera`) and the headphones
   (`AudiobookScene.tsx`) each move by one number from 0 to 1, so either can turn back halfway.
 - `desk.ts` has every place as plain numbers, tested. The seated eye is square before the tablet, so its lit screen is a plain rectangle in
@@ -94,7 +115,23 @@ a walk), `arrived`, `settled` (standing still before a door), `pointed` and `boo
   narrated before is free, and goes on after a countdown.
 - A clip already asked for is always waited for, even after leaving: it is paid for, and only a whole one is kept.
 - "Ask Smriti" is the same call as beside a book (`useCall`, with `listening`), so there is still one microphone. The book is paused, and goes on by itself after an answer.
-- Card stack and player follow Kokonut UI's Card Stack and Now Playing.
+- Card stack and player follow Kokonut UI's Card Stack and Now Playing; `Segments.tsx` has the gliding highlight of its Smooth Tab.
+
+## The front desk and My Shelf (`scenes/FrontDeskScene/`, `../uploads/`, `ownBooks.ts`, `ownCabinet.ts`)
+
+- The user decided (27 Dec): the book on the left of the desk, its form on the right; Smriti fills it in from the first pages, the reader corrects it
+  and ticks the boxes; the form looks like the library card; My Shelf is the plain shelf that stood right of Mystery; books are brought at this desk only,
+  never at a tablet; Kokonut UI's components for the computer.
+- `frontDesk.ts` has every place as parts of the picture, tested. The reader stands still there, and screen, book and card are square to their
+  eyes, so each is a plain rectangle and `FrontDesk.tsx` lays real HTML exactly over it. Upright, the card is a sheet of the page.
+- `state.ts` is the whole way of a book as plain data, tested; `useUpload.ts` carries it out. The API keeps the draft, so it survives a refresh.
+- The screen is Kokonut's File Upload and AI Loading, unchanged (`components/kokonutui/`). Its steps are what the API reports, never made up.
+- My Shelf is `mine` in `interior.json`, not one of `genres`: the bake, `books.json` and the API's list of titles don't know it. `CABINETS` has all nine.
+  Its frame, boards and light are Biography's baked ones (as wide and as high); the back, the inner sides and the books are made in the page.
+  `RoomBooks` and the white boards in the model are the old shelf, and are no longer drawn.
+- Its books are one mesh in the bake's own form, so taking out, opening and titles work as for any other. A book's cloth goes by its number.
+- A reader's book may be called like one of the library's: find it by `book.own.book_id`, never by title.
+- Removing a book asks for a held button (Kokonut's Hold Button). It goes back to its shelf first, and the list is asked for again after that.
 
 ## Light
 
@@ -104,7 +141,7 @@ see `tools/library-model/README.md`. Things that move are made in the page with 
 ## Checks (from `web/`)
 
 ```
-node --test features/library3d/CameraController/hall.test.mjs features/library3d/scenes/InteriorScene/doors.test.mjs features/library3d/scenes/InteriorScene/books.test.mjs features/library3d/scenes/OpenBookScene/*.test.mjs features/library3d/scenes/AudiobookScene/desk.test.mjs features/audiobooks/audiobooks.test.mjs features/assistant/assistant.test.mjs
+node --test features/library3d/CameraController/hall.test.mjs features/library3d/scenes/InteriorScene/doors.test.mjs features/library3d/scenes/InteriorScene/books.test.mjs features/library3d/scenes/InteriorScene/guide.test.mjs features/library3d/scenes/OpenBookScene/*.test.mjs features/library3d/scenes/AudiobookScene/desk.test.mjs features/library3d/scenes/FrontDeskScene/frontDesk.test.mjs features/uploads/uploads.test.mjs features/audiobooks/audiobooks.test.mjs features/assistant/assistant.test.mjs
 npx eslint features
 npm run build
 ```

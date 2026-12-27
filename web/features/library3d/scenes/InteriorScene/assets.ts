@@ -7,7 +7,7 @@ export const MODEL_URL = `${BASE}/interior.glb`;
 const FILES = {
   floor: `${BASE}/floor.webp`,
   floorN: `${BASE}/floor-n.webp`,
-  walnut: `${BASE}/walnut.webp`,
+  rug: `${BASE}/rug.webp`,
   light: `${BASE}/light.webp`,
   around: `${BASE}/around.webp`,
   sky: `${BASE}/sky.webp`,
@@ -24,7 +24,7 @@ function prepareList(list: unknown) {
     tex.anisotropy = 4;
   }
   t.floorN.colorSpace = THREE.NoColorSpace;
-  for (const tex of [t.floor, t.floorN, t.walnut]) {
+  for (const tex of [t.floor, t.floorN, t.rug]) {
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.flipY = false;
     tex.anisotropy = 8;

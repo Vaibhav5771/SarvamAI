@@ -31,7 +31,8 @@ export class BookRig {
   readonly leftEdges = new THREE.Mesh();
   private shown = "";
 
-  constructor(readonly book: Book, row: BakedRow, count: number) {
+  /** `row` knows the light the book stands in. */
+  constructor(readonly book: Book, row: Pick<BakedRow, "faces">, count: number) {
     const faces = row.faces(book);
     const width = pageWidth(book);
     this.case = bindBook(book, faces);

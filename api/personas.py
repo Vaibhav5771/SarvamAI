@@ -32,12 +32,13 @@ NEUTRAL = {
 }
 
 
-def persona_for(title: str) -> dict:
-    return PERSONAS.get(title, NEUTRAL)
+def persona_for(title: str, author: str | None = None) -> dict:
+    """`author` is what a reader wrote on the card of their own book: nothing else is known of it."""
+    return {**NEUTRAL, "name": author} if author else PERSONAS.get(title, NEUTRAL)
 
 
-def persona_block(title: str) -> str:
-    p = persona_for(title)
+def persona_block(title: str, author: str | None = None) -> str:
+    p = persona_for(title, author)
     return (
         "You are Smriti, a warm, brief reading companion, talking aloud with someone "
         f"who has this book open. It was written by {p['name']}, {p['era']}. "

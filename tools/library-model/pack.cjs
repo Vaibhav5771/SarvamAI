@@ -24,10 +24,11 @@ const tile = async (src, out, px, quality) => sharp(`${A}/${src}`).resize(px).we
 function withoutLobby(from, to) {
   const b = fs.readFileSync(from), jsonLength = b.readUInt32LE(12), g = JSON.parse(b.toString("utf8", 20, 20 + jsonLength)), bin = 20 + jsonLength + 8;
   const start = (a) => bin + (g.bufferViews[a.bufferView].byteOffset ?? 0) + (a.byteOffset ?? 0);
-  const LOBBY = [[-7.02, 9.42], [0.44, 4.58], [-13.2, -0.09]], FRONT = -0.4; // the window bars and doors, all nearer than FRONT, stay
+  const LOBBY = [[-7.02, 9.43], [0.44, 4.58], [-13.2, -0.09]], FRONT = -0.4; // 9.43: the end of the next room's bookcase comes through this wall. The window bars and doors, all nearer than FRONT, stay
   for (const node of g.nodes) {
     if (!["Building", "Trim", "Books"].includes(node.name)) continue; // these stand at the origin, unturned
-    for (const p of g.meshes[node.mesh].primitives) {
+    const mesh = g.meshes[node.mesh];
+    mesh.primitives = mesh.primitives.filter((p) => {
       const index = g.accessors[p.indices], at = start(index), wide = index.componentType === 5125, size = wide ? 4 : 2;
       const pos = g.accessors[p.attributes.POSITION], stride = g.bufferViews[pos.bufferView].byteStride ?? 12, kept = [];
       for (let i = 0; i < index.count; i += 3) {
@@ -36,8 +37,10 @@ function withoutLobby(from, to) {
         if (!xyz.every((c) => c.every((v, k) => v >= LOBBY[k][0] && v <= LOBBY[k][1])) || xyz.every((c) => c[2] > FRONT)) kept.push(...tri);
       }
       kept.forEach((v, i) => (wide ? b.writeUInt32LE(v, at + i * size) : b.writeUInt16LE(v, at + i * size)));
+      if (!kept.length) return false; // a surface only the lobby had; an empty one isn't valid glTF
       index.count = kept.length;
-    }
+      return true;
+    });
   }
   const json = Buffer.from(JSON.stringify(g)), padded = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, " ")]), head = Buffer.from(b.subarray(0, 20));
   head.writeUInt32LE(padded.length, 12);

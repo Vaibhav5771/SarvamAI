@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import hall from "../../data/interior.json" with { type: "json" };
 import { bakedMaterial, floorShadow, paneMaterial, type Room } from "../../materials/baked";
+import type { DeskLook } from "../AudiobookScene/screen";
 import type { InteriorTextures } from "./assets";
 import { clothTile, paperTile } from "./bookModel";
 
@@ -17,32 +18,37 @@ const room: Room = {
 /* Surface looks by the material names set in interior.py. Colours are linear multipliers, the
    same numbers the bake used. "x:vertex" is for pieces that carry their light on the corners. */
 function maker(t: InteriorTextures) {
-  const make = (look: Partial<Parameters<typeof bakedMaterial>[0]> & { roughness: number }) => {
+  /** `shine` holds back how much of the bright room a surface mirrors. */
+  const make = ({ shine = 1, ...look }: Partial<Parameters<typeof bakedMaterial>[0]> & { roughness: number; shine?: number }) => {
     const vertex = look.light === "vertex";
     const m = bakedMaterial({ light: t.light, max: vertex ? hall.vertexMax : hall.lightMax, room, ...look });
     m.envMap = t.around; // the hall reflects itself, not the evening sky outside
-    m.envMapIntensity = hall.roomViewMax;
+    m.envMapIntensity = hall.roomViewMax * shine;
     return m;
   };
-  const walnut = { map: t.walnut, color: [1.06, 0.94, 0.76] as [number, number, number], roughness: 0.5 };
-  return { make, walnut, metal: { color: [0.05, 0.046, 0.043] as [number, number, number], roughness: 0.38, metalness: 0.3 } };
+  const white = { color: [0.78, 0.78, 0.77] as [number, number, number], roughness: 0.32 }; // satin laminate
+  const black = { color: [0.02, 0.02, 0.021] as [number, number, number], roughness: 0.6, shine: 0.4 }; // matte laminate
+  return { make, white, black, metal: { color: [0.03, 0.03, 0.031] as [number, number, number], roughness: 0.45, metalness: 0.2, shine: 0.5 } };
 }
 
-/** The room itself. The finishes are the lobby's, seen through the doors since scene 1. */
+/** The room itself: black and white laminate, stone tiles and rugs, under a slatted ceiling, seen through the doors since scene 1. */
 export function hallLooks(t: InteriorTextures): Record<string, THREE.Material> {
-  const { make, walnut, metal } = maker(t);
-  // The bake knew it as one plain colour, which is this photograph's average (interior.py): near the listening desk its grain is seen.
-  const wood = { ...walnut, roughness: 0.46 };
+  const { make, white, black, metal } = maker(t);
   return {
-    floor: make({ map: t.floor, normalMap: t.floorN, color: [1.39, 1.65, 2.06], roughness: 0.35, drift: 0.12 }),
-    walnut: make(walnut),
-    "walnut:vertex": make({ ...walnut, light: "vertex" }),
-    plaster: make({ color: [0.74, 0.69, 0.62], roughness: 0.95 }),
-    wood: make(wood),
-    "wood:vertex": make({ ...wood, light: "vertex" }),
-    "dark:vertex": make({ color: [0.045, 0.04, 0.036], roughness: 0.8, light: "vertex" }),
+    floor: make({ map: t.floor, normalMap: t.floorN, color: [1.5, 1.5, 1.5], roughness: 0.32, drift: 0.06 }),
+    white: make(white),
+    "white:vertex": make({ ...white, light: "vertex" }),
+    black: make(black),
+    "black:vertex": make({ ...black, light: "vertex" }),
+    plaster: make({ color: [0.76, 0.76, 0.75], roughness: 0.95 }),
+    rug: make({ map: t.rug, roughness: 0.95, shine: 0.2 }),
+    hem: make({ color: [0.352, 0.332, 0.301], roughness: 0.95, shine: 0.2 }),
+    "hem:vertex": make({ color: [0.352, 0.332, 0.301], roughness: 0.95, shine: 0.2, light: "vertex" }),
+    ceiling: make({ color: [0.22, 0.22, 0.22], roughness: 0.95, shine: 0.4 }),
+    dark: make({ color: [0.022, 0.022, 0.023], roughness: 0.8, shine: 0.4 }),
+    "dark:vertex": make({ color: [0.022, 0.022, 0.023], roughness: 0.8, light: "vertex" }),
     "metal:vertex": make({ ...metal, light: "vertex" }),
-    "fabric:vertex": make({ color: [0.2, 0.13, 0.085], roughness: 0.95, light: "vertex" }),
+    "fabric:vertex": make({ color: [0.075, 0.076, 0.08], roughness: 0.95, light: "vertex" }),
     "books:vertex": make({ color: "white", roughness: 0.75, light: "vertex" }), // their colour is baked in
     "lamp:vertex": lampMaterial(),
   };
@@ -82,32 +88,54 @@ export function bookLooks(t: InteriorTextures) {
 
 /** The looks of one cabinet: its own copies, so it can brighten or dim alone, and its own painted back. */
 export function cabinetLooks(t: InteriorTextures, back: string) {
-  const { make, walnut, metal } = maker(t);
+  const { make, white, metal } = maker(t);
   return {
-    walnut: make(walnut),
-    "walnut:vertex": make({ ...walnut, light: "vertex" }),
-    dark: make({ color: [0.045, 0.04, 0.036], roughness: 0.8 }),
+    white: make(white),
+    "white:vertex": make({ ...white, light: "vertex" }),
+    dark: make({ color: [0.022, 0.022, 0.023], roughness: 0.8 }),
     metal: make(metal),
     accent: make({ color: back, roughness: 0.8 }),
+    "accent:vertex": make({ color: back, roughness: 0.8, light: "vertex" }), // the reader's own cabinet, whose back is made in the page
     "books:vertex": make({ color: "white", roughness: 0.75, light: "vertex" }),
     "lamp:vertex": lampMaterial(),
     door: make({ ...metal, light: "vertex" }),
     pane: paneMaterial(t.around, hall.roomViewMax, room),
     shadow: floorShadow(),
     title: foil(),
-    sign: signMaterial(1.05, 0.92, 0.74),
+    sign: signMaterial(1, 0.99, 0.96),
   };
 }
 
 /** What stands on the listening desk: made in the page, so its light is painted on its corners (AudiobookScene/models.ts). */
-export function deskLooks(t: InteriorTextures) {
-  const { make, walnut } = maker(t);
+export function deskLooks(t: InteriorTextures, { tablet, frame, shell, leather, metal }: DeskLook) {
+  const { make, black } = maker(t);
   return {
-    walnut: make({ ...walnut, light: "vertex" }),
-    shell: make({ color: [0.05, 0.043, 0.038], roughness: 0.42, metalness: 0.1, light: "vertex" }),
-    leather: make({ color: [0.34, 0.17, 0.085], roughness: 0.7, light: "vertex" }),
-    brass: make({ color: [0.62, 0.44, 0.2], roughness: 0.28, metalness: 0.75, light: "vertex" }),
+    black: make({ ...black, light: "vertex" }),
+    tablet: make({ color: tablet, roughness: 0.36, metalness: 0.25, light: "vertex" }),
+    frame: make({ color: frame, roughness: 0.3, light: "vertex" }),
+    shell: make({ color: shell, roughness: 0.42, metalness: 0.1, light: "vertex" }),
+    leather: make({ color: leather, roughness: 0.7, light: "vertex" }),
+    brass: make({ color: metal, roughness: 0.28, metalness: 0.75, light: "vertex" }),
     dark: make({ color: [0.014, 0.013, 0.012], roughness: 0.3, light: "vertex" }),
+  };
+}
+
+/** The computer, the block a book stands on and the card on the front desk. */
+export function deskThings(t: InteriorTextures) {
+  const { make, black } = maker(t);
+  return {
+    black: make({ ...black, roughness: 0.4, light: "vertex" }),
+    metal: make({ color: [0.33, 0.36, 0.41], roughness: 0.34, metalness: 0.7, light: "vertex" }),
+    brick: make({ color: [0.24, 0.045, 0.02], roughness: 0.6, light: "vertex" }), // --brick, linear
+  };
+}
+
+/** The stand Smriti waits over, made in the page too. */
+export function guideLooks(t: InteriorTextures) {
+  const { make, black } = maker(t);
+  return {
+    black: make({ ...black, roughness: 0.34, shine: 0.8, light: "vertex" }),
+    metal: make({ color: [0.5, 0.5, 0.52], roughness: 0.2, metalness: 0.9, light: "vertex" }),
   };
 }
 
@@ -118,9 +146,9 @@ export function signMaterial(r: number, g: number, b: number) {
   return m;
 }
 
-function lampMaterial() {
+export function lampMaterial() {
   const lamp = new THREE.MeshBasicMaterial();
-  lamp.color.setRGB(2.6, 1.7, 0.95); // the cream of the shades seen from outside in scene 1
+  lamp.color.setRGB(2.1, 2, 1.86); // the bake's neutral white
   return lamp;
 }
 

@@ -65,10 +65,11 @@ def test_stub_routes_match_contract_shape():
 
         upload = client.post(
             "/books/upload", files={"file": ("test.txt", b"hello", "text/plain")}
-        ).json()
-        assert {"book_id", "job_id"} <= set(upload)
+        )
+        assert (upload.status_code, upload.json()["detail"]) == (422, "not_pdf")  # see test_uploads.py
 
-        assert client.get(f"/books/{book_id}/status").json() == {"state": "ready", "pages_done": 3}
+        status = client.get(f"/books/{book_id}/status").json()
+        assert (status["state"], status["pages_done"]) == ("ready", 3)
 
         pages = client.get(f"/books/{book_id}/pages", params={"from": 1, "to": 2}).json()
         assert [p["page_no"] for p in pages] == [1, 2]

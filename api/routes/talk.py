@@ -4,13 +4,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from openai import APIStatusError
 from sarvamai.core.api_error import ApiError
 
-from auth import get_current_user_id
-from books_repo import get_book
+from auth import get_current_user_id, readable_book
 from deps import get_db
 from talk_service import handle_talk
 from turns_repo import get_turn
 
-router = APIRouter(prefix="/books", tags=["talk"], dependencies=[Depends(get_current_user_id)])
+router = APIRouter(prefix="/books", tags=["talk"], dependencies=[Depends(readable_book)])
 
 LONGEST = 2000  # characters: well past a minute of speech
 
@@ -24,8 +23,6 @@ def talk(
 ):
     """{text, lang, at_page, selected_text?, mode?, turn_id?, listening?} -> whatever the
     remark called for. turn_id is the last turn of this call; listening, that at_page was being read out."""
-    if get_book(db, book_id) is None:
-        raise HTTPException(status_code=404, detail="book not found")
     text = str(body.get("text") or "").strip()
     if not 1 <= len(text) <= LONGEST:
         raise HTTPException(status_code=400, detail=f"text must be 1 to {LONGEST} characters")

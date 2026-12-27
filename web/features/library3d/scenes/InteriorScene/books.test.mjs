@@ -5,14 +5,19 @@ import { MathUtils, Quaternion, Vector3 } from "three";
 
 import { doorSpot, EYE_HEIGHT, lens, READING_TILT } from "../../CameraController/hall.ts";
 import hall from "../../data/interior.json" with { type: "json" };
+import { CABINETS, MINE } from "../../data/cabinets.ts";
 import { bookAt, booksOf } from "./books.ts";
 import { doorAt, doorsOf, HINGE_Z, LEAF, onLeaf, PULL } from "./doors.ts";
+import { shelved } from "./ownBooks.ts";
 import binding from "../../data/binding.json" with { type: "json" };
 import { drawn, inHands, isSingle, onShelf, pageWidth, peeking, poseAt } from "./pull.ts";
 
 const SCREENS = [[390, 844], [768, 1024], [1024, 768], [1600, 900], [2560, 1080]];
 const FRONT = hall.cabinet.depth / 2;
-const CASES = hall.genres.flatMap((genre) => booksOf(genre).map((book) => ({ genre, book, door: doorAt(genre, book.x), name: `${genre.id}: ${book.title}` })));
+// thin and thick ones, more than two shelves of them
+const OWN = Array.from({ length: 20 }, (_, i) => ({ book_id: i, title: `A Book of My Own, Number ${i}`, author: "Somebody", genre: hall.genres[i % 8].id, about: "", n_pages: 1 + i * 40 }));
+const listOf = (genre) => (genre === MINE ? shelved(OWN) : booksOf(genre));
+const CASES = CABINETS.flatMap((genre) => listOf(genre).map((book) => ({ genre, book, door: doorAt(genre, book.x), name: `${genre.id}: ${book.title}` })));
 
 /** the reader before the book's door, in the cabinet's own coordinates; every cabinet faces the doors */
 function eyeOf({ genre, door }, aspect) {
@@ -24,8 +29,8 @@ const corners = ({ w, h, d }, { position, quaternion }) =>
 const steps = (n) => Array.from({ length: n + 1 }, (_, i) => i / n);
 
 test("every titled book is found by the pointer, and is never taken for another", () => {
-  for (const genre of hall.genres) {
-    const list = booksOf(genre);
+  for (const genre of CABINETS) {
+    const list = listOf(genre);
     list.forEach((b, i) => {
       assert.equal(b.id, i);
       for (const u of [-0.49, 0, 0.49]) for (const v of [0.01, 0.5, 0.99]) assert.equal(bookAt(list, b.x + u * b.w, b.y + v * b.h), b, b.title);

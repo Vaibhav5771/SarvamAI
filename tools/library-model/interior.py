@@ -33,22 +33,24 @@ COL = S.collection
 # ------------------------------------------------------------------ materials
 # name: (texture folder or None, colour multiplier, metres per tile, roughness, metal)
 MATS = {
-    # these two tints bring each photograph to the average colour of exterior.py's plain "floor" and "wood"
-    "floor":   ("laminate_floor_02", (1.39, 1.65, 2.06), 1.7, .35, 0),
-    "walnut":  ("walnut_veneer", (1.06, .94, .76), 1.8, .5, 0),
+    "floor":   ("stone_tiles", (1.5, 1.5, 1.5), 2.4, .32, 0),      # made by floor.cjs
+    "ceiling": (None, (.22, .22, .22), 1, .95, 0),
+    "white":   (None, (.78, .78, .77), 1, .32, 0),                 # satin laminate
+    "black":   (None, (.020, .020, .021), 1, .5, 0),               # matte laminate
     "brick":   ("red_brick", (.68, .64, .62), 1.4, .85, 0),
-    "plaster": (None, (.74, .69, .62), 1, .9, 0),
-    "wood":    (None, (.27, .135, .062), 1, .5, 0),
-    "dark":    (None, (.045, .040, .036), 1, .8, 0),
+    "plaster": (None, (.76, .76, .75), 1, .9, 0),
+    "dark":    (None, (.022, .022, .023), 1, .8, 0),
     "stone":   (None, (.36, .33, .30), 1, .6, 0),
     "accent":  (None, (1, 1, 1), 1, .8, 0),
-    "metal":   (None, (.050, .046, .043), 1, .38, .6),
-    "fabric":  (None, (.20, .13, .085), 1, .95, 0),
-    "lamp":    (None, (1.0, .80, .56), 1, .5, 0),
+    "metal":   (None, (.030, .030, .031), 1, .42, .6),
+    "rug":     ("rug", (1, 1, 1), 6.5, .95, 0),                    # made by floor.cjs
+    "hem":     (None, (.352, .332, .301), 1, .95, 0),              # its plain ground, round the edge
+    "fabric":  (None, (.075, .076, .080), 1, .95, 0),
+    "lamp":    (None, (1.0, .96, .90), 1, .5, 0),
     "books":   (None, (1, 1, 1), 1, .7, 0),
     "lawn":    ("leafy_grass", (.42, .52, .27), 2.0, 1, 0),
 }
-GRAIN = {"floor": 1, "walnut": 0, "brick": 0}                        # which way the grain runs in the photograph: 0 up, 1 across
+GRAIN = {"floor": 1, "brick": 0}                        # which way the grain runs in the photograph: 0 up, 1 across
 M = {}
 for name, (tex, tint, tile, rough, metal) in MATS.items():
     m = bpy.data.materials.new(name); m.use_nodes = True; M[name] = m
@@ -79,7 +81,8 @@ class Part:
         for f in faces: s.quad(a[f], mat, dens, col)
 
 LAMPS = []                                                         # (x, y, z, width, depth, watts, turn)
-WARM, LAMP_E = (1, .52, .19), 1.5                                  # exterior.py's
+NEUTRAL, LAMP_E = (1, .93, .84), 1.5
+DIM = env("DIM", .55)                                              # white light and white walls: the lamps need less than exterior.py's
 R = D["room"]; (X0, X1), (Y0, Y1), FZ, CZ = R["x"], (-R["z"][1], -R["z"][0]), R["floor"], R["ceiling"]
 room, trim, stacks = Part("Room", True), Part("RoomTrim", False), Part("RoomBooks", False)
 
@@ -130,17 +133,17 @@ def cabinet(gn, seed):
     case, inner, books = (Part(f"{gn['id']}-{k}", k == "case", (*at, FZ), turn) for k in ("case", "trim", "books"))
     r, h2, f, k, t = random.Random(seed), W / 2, -DP / 2, DP / 2, D["cabinet"]["post"]
     top = H - SIGN; base = .13
-    for s in (-1, 1): case.box("walnut", *sorted((s * h2, s * (h2 - t))), f - .012, k, 0, H, "FLRTK", 2)
-    case.quad([(h2, k, 0), (-h2, k, 0), (-h2, k, H), (h2, k, H)], "walnut", 1)                                                  # veneered back
+    for s in (-1, 1): case.box("white", *sorted((s * h2, s * (h2 - t))), f - .012, k, 0, H, "FLRTK", 2)
+    case.quad([(h2, k, 0), (-h2, k, 0), (-h2, k, H), (h2, k, H)], "white", 1)                                                  # laminated back
     case.quad([(-h2 + t, k - .03, base), (h2 - t, k - .03, base), (h2 - t, k - .03, top), (-h2 + t, k - .03, top)], "accent", 1.5, rgb(gn["back"]))
-    case.box("dark", -h2 + t, h2 - t, f + .05, k, 0, base - .03, "F", 2); case.box("walnut", -h2 + t, h2 - t, f, k, base - .03, base, "FT", 2)
-    case.box("metal", -h2 + t, h2 - t, f - .03, k, top, H - .02, "FTD", 2); case.box("walnut", -h2 + t, h2 - t, f - .012, k, H - .02, H, "FT", 2)   # the sign's panel
+    case.box("dark", -h2 + t, h2 - t, f + .05, k, 0, base - .03, "F", 2); case.box("white", -h2 + t, h2 - t, f, k, base - .03, base, "FT", 2)
+    case.box("metal", -h2 + t, h2 - t, f - .03, k, top, H - .02, "FTD", 2); case.box("white", -h2 + t, h2 - t, f - .012, k, H - .02, H, "FT", 2)   # the sign's panel
     n, bays = gn["shelves"], gn["bays"]; step = (top - base) / n; bw = (W - 2 * t) / bays
     # most of the readable spines stand where the eye rests, the rest are spread over the other shelves
     near = [math.exp(-((base + (i + .5) * step - 1.5) / .9) ** 2) for i in range(n)]; todo, SPINES[gn["id"]] = len(NAMES[gn["id"]]), []
     for i in range(n):
         z = base + i * step
-        if i: inner.box("walnut", -h2 + t, h2 - t, f + .012, k - .03, z - .028, z, "FTD")
+        if i: inner.box("white", -h2 + t, h2 - t, f + .012, k - .03, z - .028, z, "FTD")
         up = z + step - (.028 if i < n - 1 else 0)
         inner.box("lamp", -h2 + t + .02, h2 - t - .02, f + .03, f + .042, up - .008, up - .001, "FKD")                         # light strip under the shelf above
         LAMPS.append((at, turn, (0, f + .036, FZ + up - .012), W - .2, .012, env("LED", 2.6)))
@@ -148,60 +151,74 @@ def cabinet(gn, seed):
             left = todo - len(SPINES[gn["id"]]); share = near[i] / (sum(near[i:]) * bays - near[i] * j)
             SPINES[gn["id"]] += fill(books, r, -h2 + t + j * bw + (.016 if j else 0), -h2 + t + (j + 1) * bw - (.016 if j < bays - 1 else 0), k - .035, z, up - z, [rgb(c) for c in gn["books"]], named=math.ceil(left * share))
     for j in range(1, bays):
-        x = -h2 + t + j * bw; inner.box("walnut", x - .014, x + .014, f + .006, k - .03, base, top, "FLR")
+        x = -h2 + t + j * bw; inner.box("white", x - .014, x + .014, f + .006, k - .03, base, top, "FLR")
     return case, inner, books
 CABS = {gn["id"]: cabinet(gn, 40 + i) for i, gn in enumerate(D["genres"])}
 
-# --- the lobby, as exterior.py has it; its flat brown walls get a real veneer in the same tone, in panels
+# --- the lobby, as exterior.py has it; its flat brown walls become white laminate, in panels
 Y0 = .16                                                           # behind the glass; the room in the data ends at the portal
-room.quad([(X0, Y0, FZ), (X1, Y0, FZ), (X1, Y1, FZ), (X0, Y1, FZ)], "floor"); room.quad([(X0, Y1, CZ), (X1, Y1, CZ), (X1, .1, CZ), (X0, .1, CZ)], "plaster", .8)
+room.quad([(X0, Y0, FZ), (X1, Y0, FZ), (X1, Y1, FZ), (X0, Y1, FZ)], "floor"); room.quad([(X0, Y1, CZ), (X1, Y1, CZ), (X1, .1, CZ), (X0, .1, CZ)], "ceiling", .8)
 n = 10
 for i in range(n):
     a, b = .1 + i * (Y1 - .1) / n, .1 + (i + 1) * (Y1 - .1) / n
-    room.quad([(X0, a, FZ), (X0, b, FZ), (X0, b, CZ), (X0, a, CZ)], "walnut", .8); room.quad([(X1, b, FZ), (X1, a, FZ), (X1, a, CZ), (X1, b, CZ)], "walnut", .8)
+    room.quad([(X0, a, FZ), (X0, b, FZ), (X0, b, CZ), (X0, a, CZ)], "white", .8); room.quad([(X1, b, FZ), (X1, a, FZ), (X1, a, CZ), (X1, b, CZ)], "white", .8)
     if i:
-        for x0, x1 in ((X0, X0 + .003), (X1 - .003, X1)): trim.box("dark", x0, x1, a - .004, a + .004, FZ, CZ, "FLRK")
+        # in the light map: with light only at its ends, a joint the sun touches would glow from floor to ceiling
+        for x0, x1, face in ((X0, X0 + .003, "R"), (X1 - .003, X1, "L")): room.box("dark", x0, x1, a - .004, a + .004, FZ, CZ, face)
 for x0, x1 in ((X0, X0 + .015), (X1 - .015, X1)): trim.box("metal", x0, x1, Y0, Y1, FZ, FZ + .09, "LRT")
 
-# --- the far wall: cream panel and desk in the middle, cabinets to both sides, and plain shelves where the room runs on
+# --- black slats under the ceiling, front to back
+SLAT, GAP = .09, .41
+for i in range(int((X1 - X0) / GAP)):
+    x = X0 + GAP * (i + .5); room.box("black", x - .022, x + .022, Y0, Y1, CZ - SLAT, CZ, "LRD", .35)
+
+# --- rugs: the design, and a plain hem round it in two strips
+def rug(x0, x1, y0, y1):
+    top, edge = FZ + .012, ((0, "hem"), (.13, "hem"), (.165, "rug"))
+    for (d, mat), n_ in zip(edge, (.13, .165, None)):
+        a, b, c, e = x0 + d, x1 - d, y0 + d, y1 - d
+        if n_ is None: room.quad([(a, c, top), (b, c, top), (b, e, top), (a, e, top)], mat); continue
+        w = n_ - d
+        for q in ((a, b, c, c + w), (a, b, e - w, e), (a, a + w, c + w, e - w), (b - w, b, c + w, e - w)):
+            room.quad([(q[0], q[2], top), (q[1], q[2], top), (q[1], q[3], top), (q[0], q[3], top)], mat)
+    trim.box("hem", x0, x1, y0, y1, FZ, top, "FLRK")
+# the design is laid out for the long one, 3 x 6.5 m inside its hem; the tables' show a corner of it
+rug(-1.665, 1.665, 1.6, 8.43)
+for t_ in D["tables"]: y = -sum(t_["z"]) / 2; rug(X1 - .12 - 2.33, X1 - .12, y - 1.415, y + 1.415)
+
+# --- the far wall: white panel and desk in the middle, cabinets to both sides, and plain shelves where the room runs on
 def stackwall(x0, x1, y, z0, z1, seed):
-    room.quad([(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], "walnut", .6); r = random.Random(seed); n = round((x1 - x0) / 1.15); step = .44; z = z0 + .1
+    room.quad([(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], "white", .6); r = random.Random(seed); n = round((x1 - x0) / 1.15); step = .44; z = z0 + .1
     tones = [rgb(c) for gn in D["genres"] for c in gn["books"]]
-    trim.box("walnut", x0, x1, y - .34, y, z0, z, "FT")
+    trim.box("white", x0, x1, y - .34, y, z0, z, "FT")
     while z + step < z1 + .02:
-        trim.box("walnut", x0, x1, y - .34, y, z + step - .03, z + step, "FTD")
+        trim.box("white", x0, x1, y - .34, y, z + step - .03, z + step, "FTD")
         for j in range(n): fill(stacks, r, x0 + j * (x1 - x0) / n + .02, x0 + (j + 1) * (x1 - x0) / n - .02, y, z, step - .03, tones, False)
         z += step
-    for j in range(n + 1): x = x0 + j * (x1 - x0) / n; trim.box("walnut", x - .025, x + .025, y - .36, y, z0, z, "FLR")
+    for j in range(n + 1): x = x0 + j * (x1 - x0) / n; trim.box("white", x - .025, x + .025, y - .36, y, z0, z, "FLR")
 room.quad([(X0, Y1, FZ), (X1, Y1, FZ), (X1, Y1, CZ), (X0, Y1, CZ)], "plaster", 1)
 stackwall(max(g["at"][0] + g["width"] / 2 for g in D["genres"]) + .02, X1 - .1, Y1 - .02, FZ, CZ - .15, 6)
 DX, (DB, DF) = D["desk"]["x"][1], [-z for z in D["desk"]["z"]]
-room.box("walnut", -DX, DX, DF, DB, FZ, 1.55, "FLRKT", 1.6); trim.box("lamp", -DX + .1, DX - .1, DF - .01, DF, 1.42, 1.46, "F")
+room.box("black", -DX, DX, DF, DB, FZ, 1.55, "FLRKT", 1.6); trim.box("lamp", -DX + .1, DX - .1, DF - .01, DF, 1.42, 1.46, "F")
 
-# --- lamps: the lobby's drum pendants, and its strips over the desk
-def pendant(x, y):
-    trim.box("metal", x - .01, x + .01, y - .01, y + .01, 3.75, CZ, "FLRK")
-    p = [(x + .3 * math.cos(q * math.pi / 10), y + .3 * math.sin(q * math.pi / 10)) for q in range(20)]
-    for (ax, ay), (bx, by) in zip(p, p[1:] + p[:1]):
-        q = [(ax, ay, 3.45), (bx, by, 3.45), (bx, by, 3.75), (ax, ay, 3.75)]; trim.quad(q, "lamp")
-    for j in range(0, 20, 2):
-        trim.quad([(x, y, 3.47), (*p[(j + 2) % 20], 3.47), (*p[j + 1], 3.47), (*p[j], 3.47)], "lamp"); trim.quad([(x, y, 3.75), (*p[j], 3.75), (*p[j + 1], 3.75), (*p[(j + 2) % 20], 3.75)], "metal")
-    LAMPS.append(((x, y), 0, (0, 0, CZ - .1), .5, .5, 64 * LAMP_E))
-def strip(x, y): trim.box("lamp", x - .5, x + .5, y - .05, y + .05, CZ - .06, CZ - .01, "FLRKD"); LAMPS.append(((x, y), 0, (0, 0, CZ - .1), .5, .5, 64 * LAMP_E))
-for i in range(5):
-    for y in (1.9, 4.4, 7.4): pendant(-5.4 + i * 3.3, y)
-    strip(-5.4 + i * 3.3, 10.6)
+# --- lamps: lines of light set flush between the slats, one of them straight over the aisle; nothing hangs
+for k in range(3, 39, 7):
+    x = X0 + GAP * k
+    for y in (.9, 4.6, 8.3):
+        # only the underside shines, in a black housing: from anywhere below it is a plain rectangle with sharp corners
+        trim.box("lamp", x - .05, x + .05, y, y + 3.3, CZ - SLAT, CZ, "D"); trim.box("black", x - .05, x + .05, y, y + 3.3, CZ - SLAT, CZ, "FLRK")
+        LAMPS.append(((x, y + 1.65), 0, (0, 0, CZ - SLAT - .01), .1, 3.3, 71 * LAMP_E))
 
 # --- reading tables along the right-hand wall, where the lobby stood empty
 s = 1
 for t_ in D["tables"]:
     for y in (-sum(t_["z"]) / 2,):
-        cx = t_["x"][1] - .42; room.box("wood", cx - .42, cx + .42, y - 1.1, y + 1.1, FZ + .71, FZ + .75, "FLRTK", 1.4)
+        cx = t_["x"][1] - .42; room.box("black", cx - .42, cx + .42, y - 1.1, y + 1.1, FZ + .71, FZ + .75, "FLRTK", 1.4)
         for dy in (-.95, .95): trim.box("metal", cx - .36, cx + .36, y + dy - .025, y + dy + .025, FZ, FZ + .71, "FLRK")
         trim.box("metal", cx - .012, cx + .012, y - .012, y + .012, FZ + .75, FZ + 1.12, "FLRK")
         trim.box("metal", cx - .07, cx + .07, y - .45, y + .45, FZ + 1.12, FZ + 1.17, "FLRTK"); trim.box("lamp", cx - .06, cx + .06, y - .44, y + .44, FZ + 1.11, FZ + 1.12, "FD"); LAMPS.append(((cx, y), 0, (0, 0, FZ + 1.1), .1, .85, 9))
         for dy in (-.55, .55):
-            x, q, o = cx - s * .66, y + dy, -s; trim.box("fabric", x - .22, x + .22, q - .22, q + .22, FZ + .43, FZ + .48, "FLRTK"); trim.box("wood", *sorted((x + o * .2, x + o * .23)), q - .21, q + .21, FZ + .56, FZ + .82, "FLRTKD")
+            x, q, o = cx - s * .66, y + dy, -s; trim.box("fabric", x - .22, x + .22, q - .22, q + .22, FZ + .43, FZ + .48, "FLRTK"); trim.box("black", *sorted((x + o * .2, x + o * .23)), q - .21, q + .21, FZ + .56, FZ + .82, "FLRTKD")
             for ax in (-.19, .19):
                 for ay in (-.19, .19): trim.box("metal", x + ax - .011, x + ax + .011, q + ay - .011, q + ay + .011, FZ, FZ + (.82 if ax * o > 0 else .43), "FLRK")
 
@@ -220,7 +237,7 @@ def build(part):
     v, uv, mats, cols = [], [], [], []; r = random.Random(part.name)
     for p, mat, d, col in part.q:
         a, b = (Vector(p[1]) - Vector(p[0])).length, (Vector(p[3]) - Vector(p[0])).length; t = MATS[mat][2]
-        along = (b >= a) != bool(GRAIN.get(mat, 0)); o = (0, 0) if mat == "floor" else (r.random(), r.random())     # the grain follows the long side
+        along = (b >= a) != bool(GRAIN.get(mat, 0)); o = (0, 0) if mat in ("floor", "rug") else (r.random(), r.random())     # the grain follows the long side
         uv += [(x / t + o[0], y / t + o[1]) if along else (y / t + o[0], x / t + o[1]) for x, y in ((0, 0), (a, 0), (a, b), (0, b))]
         v += p; mats.append(mat); cols += [col] * 4
     me = bpy.data.meshes.new(part.name); me.from_pydata(v, [], [tuple(range(i, i + 4)) for i in range(0, len(v), 4)])
@@ -274,7 +291,7 @@ w = bpy.data.worlds.new("w"); S.world = w; w.use_nodes = True; N, L = w.node_tre
 e = N.new("ShaderNodeTexEnvironment"); e.image = bpy.data.images.load(f"{A}/sky_4k.hdr"); mp = N.new("ShaderNodeMapping"); tc = N.new("ShaderNodeTexCoord")
 mp.inputs["Rotation"].default_value[2] = math.radians(-119); L.new(tc.outputs["Generated"], mp.inputs[0]); L.new(mp.outputs[0], e.inputs[0]); L.new(e.outputs[0], N["Background"].inputs[0]); N["Background"].inputs[1].default_value = env("SKY_E", .42)
 for (ax, ay), turn, (x, y, z), lw, ld, watts in LAMPS:
-    l = bpy.data.lights.new("l", "AREA"); l.shape = "RECTANGLE"; l.size, l.size_y = lw, ld; l.energy = watts; l.color = WARM
+    l = bpy.data.lights.new("l", "AREA"); l.shape = "RECTANGLE"; l.size, l.size_y = lw, ld; l.energy = watts * DIM; l.color = NEUTRAL
     o = bpy.data.objects.new("l", l); COL.objects.link(o); c, s = math.cos(turn), math.sin(turn); o.location = (ax + x * c - y * s, ay + x * s + y * c, z); o.rotation_euler = (0, 0, turn); o.visible_camera = o.visible_glossy = False
 lawn = Part("Lawn", False); lawn.quad([(-90, -70, -.05), (90, -70, -.05), (90, 110, -.05), (-90, 110, -.05)], "lawn"); build(lawn)
 

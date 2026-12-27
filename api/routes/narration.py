@@ -8,25 +8,21 @@ import config
 import narration
 from answer import AnswerParseError
 from ask_service import _log_chat_usage
-from auth import get_current_user_id
-from books_repo import get_book
+from auth import readable_book
 from deps import get_db
 
-router = APIRouter(prefix="/books", tags=["narration"], dependencies=[Depends(get_current_user_id)])
+router = APIRouter(prefix="/books", tags=["narration"], dependencies=[Depends(readable_book)])
 log = logging.getLogger(__name__)
 
 
 @router.get("/{book_id}/narration/{page_no}")
-def narrated_page(book_id: int, page_no: int, lang: str = "en-IN", db: sqlite3.Connection = Depends(get_db)):
+def narrated_page(book_id: int, page_no: int, lang: str = "en-IN", book: dict = Depends(readable_book), db: sqlite3.Connection = Depends(get_db)):
     """-> {page_no, n_pages, clips: [{audio_url, chars, saved}], prev, next, next_saved}.
     page_no is the page itself, or the next one with something to read out; 0 asks
     for the beginning. No
     sound is made here; a page not yet in `lang` is translated once and kept."""
     if lang not in narration.VOICES:
         raise HTTPException(status_code=400, detail=f"lang must be one of {', '.join(narration.VOICES)}")
-    book = get_book(db, book_id)
-    if book is None:
-        raise HTTPException(status_code=404, detail="book not found")
     if config.TTS_ENGINE != "sarvam":
         raise HTTPException(status_code=503, detail="narration is switched off")
     found = narration.find_page(db, book_id, page_no)

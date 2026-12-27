@@ -14,7 +14,18 @@ CREATE TABLE IF NOT EXISTS books (
     title          TEXT NOT NULL,
     source         TEXT NOT NULL CHECK (source IN ('gutenberg', 'upload')),
     owner_user_id  TEXT REFERENCES users(clerk_user_id),
-    n_pages        INTEGER
+    n_pages        INTEGER,
+    -- only for a book a reader brought; NULL in the library's own
+    author         TEXT,
+    genre          TEXT,
+    about          TEXT,
+    lang           TEXT,    -- 'en' or 'other'
+    on_shelf       INTEGER,
+    audiobook      INTEGER,
+    state          TEXT,    -- reading, draft, failed, saved
+    pages_done     INTEGER,
+    problem        TEXT,
+    created_at     TEXT
 );
 
 CREATE TABLE IF NOT EXISTS pages (
@@ -133,12 +144,20 @@ def init_db(db_path: str | Path) -> sqlite3.Connection:
     conn = get_connection(db_path)
     conn.executescript(SCHEMA)
     _add_missing_columns(conn)
+    # Whoever was reading these in is gone with the last server.
+    conn.execute("UPDATE books SET state = 'failed', problem = 'interrupted' WHERE state = 'reading'")
     conn.commit()
     return conn
 
 
 # No migration system: databases created before a column existed get it here.
-_LATER_COLUMNS = {"turns": (("mode", "TEXT"), ("citations", "TEXT"))}
+_LATER_COLUMNS = {
+    "turns": (("mode", "TEXT"), ("citations", "TEXT")),
+    "books": (
+        ("author", "TEXT"), ("genre", "TEXT"), ("about", "TEXT"), ("lang", "TEXT"), ("on_shelf", "INTEGER"), ("audiobook", "INTEGER"),
+        ("state", "TEXT"), ("pages_done", "INTEGER"), ("problem", "TEXT"), ("created_at", "TEXT"),
+    ),
+}
 
 
 def _add_missing_columns(conn: sqlite3.Connection) -> None:

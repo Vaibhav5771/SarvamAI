@@ -62,6 +62,7 @@ def handle_ask(
     mode = normalize_mode(mode)
     whole = whole and not selected_text  # a chosen passage is a topic
     book = get_book(conn, book_id)
+    author = book["author"] if book["owner_user_id"] else None
     turn_id = create_turn(
         conn,
         user_id=user_id,
@@ -127,11 +128,11 @@ def handle_ask(
     # recover). One retry, each attempt's cost logged even if it fails, so
     # a flaky reply degrades instead of 500ing the whole request.
     try:
-        generated = generate_answer(book["title"], excerpts, posed, lang=lang, mode=mode, earlier=earlier, whole=whole)
+        generated = generate_answer(book["title"], excerpts, posed, lang=lang, mode=mode, earlier=earlier, whole=whole, author=author)
     except AnswerParseError as first_error:
         _log_chat_usage(conn, first_error.usage, turn_id)
         try:
-            generated = generate_answer(book["title"], excerpts, posed, lang=lang, mode=mode, earlier=earlier, whole=whole)
+            generated = generate_answer(book["title"], excerpts, posed, lang=lang, mode=mode, earlier=earlier, whole=whole, author=author)
         except AnswerParseError as second_error:
             _log_chat_usage(conn, second_error.usage, turn_id)
             failure = PARSE_FAILURE_ANSWERS.get(lang, PARSE_FAILURE_ANSWER)

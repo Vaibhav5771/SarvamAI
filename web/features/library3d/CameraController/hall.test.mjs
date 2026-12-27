@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { MathUtils, Vector2 } from "three";
 
+import { CABINETS } from "../data/cabinets.ts";
 import hall from "../data/interior.json" with { type: "json" };
 import { doorsOf } from "../scenes/InteriorScene/doors.ts";
 import { CLEARANCE, clearanceAt, doorSpot, entranceSpot, headingTo, lens, openingOf, shortWay, viewingSpot, walkBetween } from "./hall.ts";
@@ -18,7 +19,7 @@ test("genres are eight, distinct and complete", () => {
 
 test("every walk keeps clear of shelves and walls, on every screen shape", () => {
   for (const aspect of SCREENS) {
-    const spots = [entranceSpot(), ...hall.genres.flatMap((g) => [viewingSpot(g, aspect), ...doors(g, aspect)])];
+    const spots = [entranceSpot(), ...CABINETS.flatMap((g) => [viewingSpot(g, aspect), ...doors(g, aspect)])];
     for (const from of spots)
       for (const to of spots)
         for (const p of walkBetween(from, to).getPoints(60)) assert.ok(clearanceAt(p) >= CLEARANCE, `${p.x},${p.y} is ${clearanceAt(p).toFixed(2)} m from something`);
@@ -26,7 +27,7 @@ test("every walk keeps clear of shelves and walls, on every screen shape", () =>
 });
 
 test("a walk interrupted anywhere can still reach any cabinet", () => {
-  const spots = [entranceSpot(), ...hall.genres.map((g) => viewingSpot(g, 1.78))];
+  const spots = [entranceSpot(), ...CABINETS.map((g) => viewingSpot(g, 1.78))];
   for (const from of spots)
     for (const to of spots)
       for (const here of walkBetween(from, to).getPoints(6))
@@ -34,7 +35,7 @@ test("a walk interrupted anywhere can still reach any cabinet", () => {
 });
 
 test("a cabinet is seen whole on a wide screen", () => {
-  for (const g of hall.genres) {
+  for (const g of CABINETS) {
     const away = viewingSpot(g, 1.78).distanceTo(new Vector2(...g.at)) - hall.cabinet.depth / 2;
     assert.ok(Math.tan(MathUtils.degToRad(lens(1.78) / 2)) * 1.78 * away >= g.width / 2, g.id);
   }
@@ -42,7 +43,7 @@ test("a cabinet is seen whole on a wide screen", () => {
 
 test("the reader ends up facing the cabinet squarely", () => {
   for (const aspect of SCREENS)
-    for (const g of hall.genres) assert.ok(Math.abs(headingTo(viewingSpot(g, aspect), ...g.at) - MathUtils.degToRad(g.facing)) < 0.02, `${g.id} at ${aspect}`);
+    for (const g of CABINETS) assert.ok(Math.abs(headingTo(viewingSpot(g, aspect), ...g.at) - MathUtils.degToRad(g.facing)) < 0.02, `${g.id} at ${aspect}`);
 });
 
 test("turning takes the short way", () => {
@@ -52,7 +53,7 @@ test("turning takes the short way", () => {
 
 test("before an open door the reader sees all of its opening, and stands clear of the leaves", () => {
   for (const aspect of SCREENS)
-    for (const g of hall.genres)
+    for (const g of CABINETS)
       doors(g, aspect).forEach((spot, i) => {
         const { x, width } = openingOf(g, i);
         const away = spot.y - g.at[1] - hall.cabinet.depth / 2; // every cabinet faces the doors

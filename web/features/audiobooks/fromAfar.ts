@@ -5,7 +5,7 @@ import { paintCover } from "./paintCover";
 
 /** The tablet as it is seen from across the hall, where it is a few pixels wide: the glow and the books of Welcome.tsx,
     which takes its place as the reader walks up to it. */
-export function paintFromAfar(texture: CanvasTexture<HTMLCanvasElement>, books: Audiobook[], serif: string) {
+export function paintFromAfar(texture: CanvasTexture<HTMLCanvasElement>, books: Audiobook[], serif: string, hue: number) {
   const { width: W, height: H } = texture.image;
   const c = texture.image.getContext("2d");
   if (!c) return;
@@ -18,6 +18,7 @@ export function paintFromAfar(texture: CanvasTexture<HTMLCanvasElement>, books: 
   c.fillStyle = colour("--tablet");
   c.fillRect(0, 0, W, H);
   const middle = upright ? { x: W / 2, y: H * 0.31 } : { x: W * 0.735, y: H * 0.45 };
+  c.filter = `hue-rotate(${hue}deg)`;
   const glows = [["blue", -46, 26, 92, 60], ["violet", -14, -30, 88, 72], ["magenta", 34, -12, 74, 58], ["coral", 30, 40, 62, 46], ["cyan", -40, 58, 52, 30]] as const;
   for (const [name, x, y, r, strength] of glows) {
     const [gx, gy] = [middle.x + x * u, middle.y + y * u];
@@ -26,6 +27,8 @@ export function paintFromAfar(texture: CanvasTexture<HTMLCanvasElement>, books: 
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
   }
+  c.filter = "none";
+
   // the covers, fanned like a hand of cards, the first in front
   const h = (upright ? 54 : 56) * u;
   const w = (h * 2) / 3;

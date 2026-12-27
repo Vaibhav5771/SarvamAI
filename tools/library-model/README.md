@@ -16,7 +16,12 @@ node pack.cjs <assets> <work>
 node posters.cjs <playwright module>
 ```
 
-`... preview 60 16` renders a quick picture from the login camera. Give Blender absolute paths.
+`... preview 60 16` renders a quick picture from the login camera; `BARE=1` leaves the trees out. Give Blender absolute paths.
+After a change to the building alone, `bake 2048 2048 64 building,verts` is enough, in a work folder that still has the last `Lawn.npy`,
+`Paving.npy`, `cuts.json` and `cut_*.png`.
+
+Every room behind a window is fitted out like the lobby, simpler: `room()` and `cabinet()` use its laminate, slats, lights and tables, and the
+genres of `interior.json`. No two rooms may share a wall in the same place: each would shut out the other's light, and both bake black.
 
 The design follows a reference render of a modern brick university building; the model, layout and sign are our own.
 The door leaves are separate nodes, `DoorLeft` and `DoorRight`, with their origins on the hinges.
@@ -26,7 +31,9 @@ If the sun or sky turns (`SUN_AZ`, `SUN_EL`, `SKY_ROT`), update `TO_SUN` in `mat
 
 Scene 3 is scene 2's lobby in full detail, not another room: `interior.py` rebuilds the lobby of `exterior.py` in the same
 place, with its shelves made into genre cabinets, and the page draws it instead of the coarse one from the first frame.
-Besides the assets above it needs `laminate_floor_02` and `walnut_veneer` (2k `Diffuse.jpg`, `nor_gl.jpg`) from Poly Haven.
+It is black and white laminate, plain colours, under a grey ceiling with black slats and lines of light. `node floor.cjs <assets>` makes
+its stone tiles and rugs once, from `granular_concrete` above.
+Its lamps are neutral white. `DIM` turns them all down or up for a bake; `balance` in `interior.json` sets the exposure without one.
 The files are in `web/public/library/interior`; `/library` is only the address a signed-in reader has while standing in it.
 
 ```
@@ -40,6 +47,9 @@ node pack-interior.cjs <assets> <work>
 To add, move or restyle a cabinet, edit its entry there, run the four commands again, then
 `node --test features/library3d/CameraController/hall.test.mjs` from `web/`, which walks every route between cabinets
 and fails if one comes within half a metre of a shelf or a wall. A new label or sign needs no bake.
+
+The plain shelf right of Mystery (`stackwall`) is baked but no longer drawn: the page puts the reader's own cabinet there, `mine` in
+`interior.json`, made of Biography's frame (`scenes/InteriorScene/ownCabinet.ts`). A bake that changes Biography changes it too.
 
 The titles on the spines come from `data/books.json`, forty to a genre. The `model` job leaves that many spines plain and
 writes where they are to `spines.json`; the page prints the titles there. Changing a title needs no bake, changing how many does.

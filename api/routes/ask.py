@@ -1,14 +1,13 @@
 import sqlite3
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from ask_service import handle_ask
-from auth import get_current_user_id
-from books_repo import get_book
+from auth import get_current_user_id, readable_book
 from deps import get_db
 from voice_input import read_input
 
-router = APIRouter(prefix="/books", tags=["ask"], dependencies=[Depends(get_current_user_id)])
+router = APIRouter(prefix="/books", tags=["ask"], dependencies=[Depends(readable_book)])
 
 
 @router.post("/{book_id}/ask")
@@ -21,9 +20,6 @@ def ask(
     """{text, lang, at_page, selected_text?} -> grounded answer (B1/B2).
     {audio (base64 webm), duration_s, lang, at_page, selected_text?} -> same,
     via Saaras STT first (P6)."""
-    if get_book(db, book_id) is None:
-        raise HTTPException(status_code=404, detail="book not found")
-
     question, lang = read_input(db, body)
 
     return handle_ask(

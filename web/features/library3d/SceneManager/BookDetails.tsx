@@ -17,12 +17,13 @@ type Props = {
   genre: Genre;
   book: Book;
   onPutBack: () => void;
+  onRemoved: () => void;
 } & OpenBook;
 
 /** The words of the open book. Readers see them printed on its pages, in the picture; here they are fetched, handed to
     the picture, and said again for a screen reader. Beside it are the actions, and once the reader settles down to
     read, by asking to or by turning into the text, Smriti takes their place. */
-export function BookDetails({ genre, book, turned, focus, onPages, onStep, onGo, onReading, onPutBack }: Props) {
+export function BookDetails({ genre, book, turned, focus, onPages, onStep, onGo, onReading, onPutBack, onRemoved }: Props) {
   const { apiFetch } = useApi();
   const [reading, setReading] = useState(false);
   const [cited, setCited] = useState<{ citations: Citation[]; active: number }>({ citations: [], active: 0 });
@@ -90,9 +91,22 @@ export function BookDetails({ genre, book, turned, focus, onPages, onStep, onGo,
     if (turn && page) setAim({ page, quote: true });
   }, []);
 
+  const [stuck, setStuck] = useState(false);
+  const own = book.own;
+  const remove = own && (async () => {
+    setStuck(false);
+    try {
+      const res = await apiFetch(`/books/${own.book_id}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) throw new Error(`status ${res.status}`); // 404: gone already, by another window
+      onRemoved();
+    } catch {
+      setStuck(true);
+    }
+  });
+
   const shared = {
     marks,
-    failed,
+    failed: stuck ? "It couldn’t be removed. Try again in a moment." : failed,
     back: turned > 0,
     on: pages.length > 2 * turned + 1 || focus < 0,
     onStep,
@@ -109,6 +123,7 @@ export function BookDetails({ genre, book, turned, focus, onPages, onStep, onGo,
       ) : (
         <BookActions
           readable={!!stored}
+          onRemove={remove}
           onRead={() => {
             setReading(true);
             setAim({ page: stored?.progress?.last_page ?? 0, quote: false });

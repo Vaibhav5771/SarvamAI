@@ -20,9 +20,10 @@ from sarvamai import (
 import config
 import sarvam
 from auth import user_id_of
-from books_repo import get_book
+from books_repo import get_book, may_read
 from cost import log_usage
 from db import get_connection
+from hall_guide import BOOKS
 from personas import persona_for
 
 router = APIRouter(tags=["listen"])
@@ -45,12 +46,21 @@ EVENTS = {
 }
 
 
-def _admit(hello: dict) -> dict | None:
-    """The book they want to talk about, or None when they may not."""
+HALL = ["Smriti", *(genre.capitalize() for genre in BOOKS)]
+
+
+def _admit(hello: dict) -> list[str] | None:
+    """The words most likely to be misheard in this call, or None when they may not make it."""
     db = get_connection(config.DATABASE_PATH)
     try:
-        user_id_of(httpx.Request("GET", config.WEB_ORIGIN, headers={"Authorization": f"Bearer {hello.get('token')}"}), db)
-        return get_book(db, int(hello["book_id"]))
+        user_id = user_id_of(httpx.Request("GET", config.WEB_ORIGIN, headers={"Authorization": f"Bearer {hello.get('token')}"}), db)
+        if hello.get("hall") is True:
+            return HALL
+        book = get_book(db, int(hello["book_id"]))
+        if not may_read(book, user_id):
+            return None
+        author = book["author"] if book["owner_user_id"] else None
+        return [n for n in (book["title"], persona_for(book["title"], author)["name"]) if n and n != "the author"]
     except (HTTPException, KeyError, TypeError, ValueError):
         return None
     finally:
@@ -65,21 +75,19 @@ def _log_seconds(sent: int) -> None:
         db.close()
 
 
-def _connect(book: dict, lang: str):
-    """Its title and author are the words most likely to be misheard."""
-    names = [n[:64] for n in (book["title"], persona_for(book["title"])["name"]) if n != "the author"]
+def _connect(names: list[str], lang: str):
     return AsyncSarvamAI(api_subscription_key=config.SARVAM_API_KEY).speech_to_text_realtime_streaming.connect(
         language_code=lang,
         model="saaras:v4",
         stream_type="fast",
         silence_duration_ms=str(END_OF_TURN_MS),
-        keyterms=json.dumps(names),
+        keyterms=json.dumps([n[:64] for n in names]),
     )
 
 
 @router.websocket("/listen")
 async def listen(ws: WebSocket):
-    """First message {token, book_id, lang}, then sound. {lang} changes language."""
+    """First message {token, book_id, lang}, or {token, hall: true, lang}, then sound. {lang} changes language."""
     # CORS doesn't cover sockets, so another site's page is turned away here.
     if ws.headers.get("origin") != config.WEB_ORIGIN:
         await ws.close(code=1008)
@@ -87,12 +95,12 @@ async def listen(ws: WebSocket):
     await ws.accept()
     try:
         hello = await asyncio.wait_for(ws.receive_json(), HELLO_S)
-        book = await run_in_threadpool(_admit, hello) if isinstance(hello, dict) else None
+        names = await run_in_threadpool(_admit, hello) if isinstance(hello, dict) else None
     except WebSocketDisconnect:
         return
     except (TimeoutError, KeyError, ValueError):
-        book = None
-    if book is None:
+        names = None
+    if names is None:
         await ws.close(code=1008)
         return
 
@@ -144,7 +152,7 @@ async def listen(ws: WebSocket):
 
     try:
         lang = hello.get("lang")
-        async with _connect(book, lang if lang in LANGUAGES else "hi-IN") as saaras:
+        async with _connect(names, lang if lang in LANGUAGES else "hi-IN") as saaras:
             jobs = [asyncio.create_task(job(saaras)) for job in (from_browser, from_saaras, watch)]
             try:
                 done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)

@@ -8,7 +8,7 @@ const ROUND = 0.0022; // how far the middle of a spine stands out over its edges
 const HINGE = [GUTTER - 0.003, GUTTER + 0.003]; // the groove where the board bends, metres behind the spine
 const LIFT = 0.0004; // lettering over the cloth
 const STRIPS = 8; // across a rounded spine
-export const LAMPLIGHT = [1, 0.7, 0.42]; // in the reader's hands
+export const LAMPLIGHT = [0.88, 0.82, 0.74]; // in the reader's hands
 const SEAM = 0.0015; // the gap the bake leaves between neighbours
 
 export type V3 = [number, number, number];
@@ -111,7 +111,7 @@ export class BakedRow {
       else if (Math.abs(normal.getX(i)) > 0.9) found[normal.getX(i) > 0 ? "right" : "left"][+deep + 2 * +high] = this.tone(i);
     }
     const whole = (list: Tone[]) => ([0, 1, 2, 3].every((k) => list[k]) ? list : null);
-    const spine = whole(found.spine) ?? Array<Tone>(4).fill([0.2, 0.12, 0.07]);
+    const spine = whole(found.spine) ?? Array<Tone>(4).fill([0.2, 0.18, 0.16]);
     return { spine, top: whole(found.top) ?? spine, left: whole(found.left), right: whole(found.right) };
   }
 

@@ -1,13 +1,13 @@
 "use client";
 
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useLoader } from "@react-three/fiber";
 import { Component, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 import { cn } from "@/lib/utils";
 
 import type { CallEngine } from "./engine";
-import { ballFragment, ballVertex, haloFragment, haloVertex } from "./sphereShader";
+import { ballFragment, ballVertex, glassFragment, glassVertex, haloFragment, haloVertex } from "./sphereShader";
 
 export type SphereState = "idle" | "connecting" | "listening" | "hearing" | "thinking" | "speaking" | "muted";
 
@@ -33,14 +33,16 @@ const LOOKS: Record<SphereState, Look> = {
   muted: { colours: ["violet", "blue", "cyan"], size: 0.86, speed: 0.06, swell: 0.02, voice: 0, fine: 0, twist: 0.2, glow: 0.12, grey: 0.85 },
 };
 
-type Props = { state: SphereState; engine: CallEngine; className?: string };
+/** What the ball moves to. */
+export type Sound = Pick<CallEngine, "levels" | "cuts">;
+type Props = { state: SphereState; engine: Sound; className?: string };
 
-const loudest = (state: SphereState, engine: CallEngine) => {
+const loudest = (state: SphereState, engine: Sound) => {
   const { mic, voice } = engine.levels();
   return state === "speaking" ? voice : state === "listening" || state === "hearing" ? mic : 0;
 };
 
-function Ball({ state, engine, calm }: Props & { calm: boolean }) {
+function Ball({ state, engine, calm, give = 1 }: Props & { calm: boolean; /** how much it gives way to a voice */ give?: number }) {
   const ball = useRef<THREE.Mesh>(null);
   const halo = useRef<THREE.Mesh>(null);
   const { colours, inside, around } = useMemo(() => {
@@ -87,14 +89,14 @@ function Ball({ state, engine, calm }: Props & { calm: boolean }) {
       s.push = -5; // cut off: it flinches, and springs back
     }
     const breath = state === "idle" || state === "listening" ? 0.018 * Math.sin(performance.now() / 900) : 0;
-    const goal = look.size + breath + (state === "speaking" ? 0.2 : 0.09) * s.level;
+    const goal = look.size + breath + (state === "speaking" ? 0.2 : 0.09) * s.level * give;
     s.push += ((goal - s.size) * 190 - s.push * 15) * step;
     s.size += s.push * step;
 
     u.uFlow.value += s.speed * step;
     u.uFine.value += (look.fine - u.uFine.value) * k;
     u.uTwist.value += (look.twist - u.uTwist.value) * k;
-    u.uSwell.value += (look.swell + look.voice * s.level - u.uSwell.value) * ease(14);
+    u.uSwell.value += (look.swell + look.voice * s.level * give - u.uSwell.value) * ease(14);
     h.uWaves.value += ((state === "speaking" ? Math.min(1, s.level * 1.6) : 0) - h.uWaves.value) * ease(8);
     h.uRipple.value += step * 9;
     h.uRadius.value = s.size;
@@ -114,6 +116,58 @@ function Ball({ state, engine, calm }: Props & { calm: boolean }) {
       </mesh>
     </>
   );
+}
+
+/** What a glass ball around it mirrors: a picture of the room, and how far the reader has turned in it. */
+export type Glass = { picture: string; turn?: () => number };
+/** The glass's radius, where the ball's is about 1. */
+export const GLASS = 1.22;
+const INSIDE = 0.94;
+const HELD = 0.55; // in the glass, the most a loud voice moves the ball: it never touches
+
+/** The room as the glass shows it: small and soft, as its sharp lines would only glitter there. */
+function softened(picture: CanvasImageSource) {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [128, 64];
+  const c = canvas.getContext("2d");
+  if (c) {
+    c.filter = "blur(1.5px)";
+    c.drawImage(picture, 0, 0, 128, 64);
+  }
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearFilter;
+  return t;
+}
+
+/** The ball in a clear glass one, as the hall's guide has it. `room` is the picture it mirrors, all around, and `turn`
+    how far the reader has turned in it, where this canvas's own camera doesn't. */
+export function Globe({ room, turn, ...ball }: Props & { calm: boolean; room: CanvasImageSource; turn?: () => number }) {
+  const glass = useRef<THREE.ShaderMaterial>(null);
+  const around = useMemo(() => softened(room), [room]);
+  useEffect(() => () => around.dispose(), [around]);
+  const uniforms = useMemo(() => ({ around: { value: around }, uTurn: { value: 0 } }), [around]);
+  useFrame(() => {
+    if (glass.current && turn) glass.current.uniforms.uTurn.value = turn();
+  });
+  return (
+    <>
+      <group scale={INSIDE}>
+        <Ball {...ball} give={HELD} />
+      </group>
+      <mesh renderOrder={3}>
+        <sphereGeometry args={[GLASS, 96, 64]} />
+        <shaderMaterial ref={glass} uniforms={uniforms} vertexShader={glassVertex} fragmentShader={glassFragment} transparent premultipliedAlpha depthWrite={false} toneMapped={false} />
+      </mesh>
+    </>
+  );
+}
+
+function GlobeInRoom({ picture, ...rest }: Props & Glass & { calm: boolean }) {
+  const { image } = useLoader(THREE.TextureLoader, picture);
+  return <Globe room={image as HTMLImageElement} {...rest} />;
 }
 
 /** For a browser that can't draw the real one: the same colours, growing with the sound. */
@@ -159,7 +213,7 @@ const canDraw = () => {
 };
 
 /** Smriti, as something to look at while talking. Only ever decoration: the state is always said in words beside it. */
-export default function Sphere({ state, engine, className }: Props) {
+export default function Sphere({ state, engine, className, glass, asleep }: Props & { /** out of sight: nothing is drawn */ asleep?: boolean; /** put it in a glass ball */ glass?: Glass }) {
   const [drawable] = useState(canDraw);
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const plain = <PlainSphere state={state} engine={engine} />;
@@ -168,8 +222,8 @@ export default function Sphere({ state, engine, className }: Props) {
       {drawable ? (
         <OrPlain plain={plain}>
           {/* The camera leaves the ball room for its waves. */}
-          <Canvas dpr={[1, 2]} camera={{ position: [0, 0, 5.2], fov: 38 }} gl={{ alpha: true, antialias: true }}>
-            <Ball state={state} engine={engine} calm={calm} />
+          <Canvas frameloop={asleep ? "never" : "always"} dpr={[1, 2]} camera={{ position: [0, 0, 5.2], fov: 38 }} gl={{ alpha: true, antialias: true }}>
+            {glass ? <GlobeInRoom state={state} engine={engine} calm={calm} {...glass} /> : <Ball state={state} engine={engine} calm={calm} />}
           </Canvas>
         </OrPlain>
       ) : (

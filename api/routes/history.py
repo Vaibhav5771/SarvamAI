@@ -2,12 +2,12 @@ import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from auth import get_current_user_id
+from auth import get_current_user_id, readable_book
 from deps import get_db
 from memory_repo import correct_memory, forget_memory, list_memory
 from turns_repo import list_turns
 
-router = APIRouter(prefix="/books", tags=["history"], dependencies=[Depends(get_current_user_id)])
+router = APIRouter(prefix="/books", tags=["history"], dependencies=[Depends(readable_book)])
 
 
 @router.get("/{book_id}/memory")

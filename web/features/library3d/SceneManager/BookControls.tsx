@@ -5,13 +5,18 @@ import { useEffect, useMemo, useRef } from "react";
 import { PILL } from "@/components/editorial/pill";
 
 import type { Genre } from "../CameraController/hall";
-import { booksOf } from "../scenes/InteriorScene/books";
+import { booksOf, type Upload } from "../scenes/InteriorScene/books";
 import { doorAt } from "../scenes/InteriorScene/doors";
+import { shelved } from "../scenes/InteriorScene/ownBooks";
 import type { Printed } from "../scenes/OpenBookScene/bookPages";
 import { BookDetails } from "./BookDetails";
 
 type Props = {
   genre: Genre;
+  /** the reader's own books, before their cabinet */
+  own?: Upload[];
+  /** one of them was taken out of the library for good */
+  onRemoved: () => void;
   door: number;
   /** the book in the reader's hands */
   book: number | null;
@@ -33,8 +38,8 @@ export type OpenBook = {
 };
 
 /** The books behind the open door for the keyboard and the screen reader, and the one taken out. */
-export default function BookControls({ genre, door, book, onPoint, onPick, onPutBack, ...open }: Props) {
-  const list = useMemo(() => booksOf(genre), [genre]);
+export default function BookControls({ genre, own, onRemoved, door, book, onPoint, onPick, onPutBack, ...open }: Props) {
+  const list = useMemo(() => (own ? shelved(own) : booksOf(genre)), [own, genre]);
   const behind = useMemo(() => list.filter((b) => doorAt(genre, b.x) === door).sort((a, b) => a.shelf - b.shelf || a.x - b.x), [list, genre, door]);
   const taken = book === null ? null : list[book];
 
@@ -46,6 +51,7 @@ export default function BookControls({ genre, door, book, onPoint, onPick, onPut
     from.current = null;
   }, [book]);
 
+  if (!list.length) return null; // an empty shelf speaks for itself: HallControls
   return (
     <>
       <p role="status" className="sr-only">
@@ -76,7 +82,7 @@ export default function BookControls({ genre, door, book, onPoint, onPick, onPut
           ))}
         </div>
       </div>
-      {taken && <BookDetails key={taken.id} genre={genre} book={taken} onPutBack={onPutBack} {...open} />}
+      {taken && <BookDetails key={taken.id} genre={genre} book={taken} onPutBack={onPutBack} onRemoved={onRemoved} {...open} />}
     </>
   );
 }

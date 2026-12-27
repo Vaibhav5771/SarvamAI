@@ -13,23 +13,23 @@ import type { Listening } from "../../CameraController/InteriorCamera";
 import hall from "../../data/interior.json" with { type: "json" };
 import type { InteriorTextures } from "../InteriorScene/assets";
 import { deskLooks } from "../InteriorScene/looks";
-import { HUNG, headphonesPose, seatedEye, tabletPose, TIMES, TOP, wearing } from "./desk";
+import { PLACES, type Place, seatedEye, TIMES, TOP, wearing } from "./desk";
 import { clearGlass, contactShadow, headphones, headphoneStand, tablet, tabletStand } from "./models";
-import { DESK, TABLET, tabletSize } from "./screen";
+import { type DeskLook, DESKS, TABLET, tabletSize } from "./screen";
 
 const DRAG = 6; // pixels: more than this was looking around, not a click
 const GLOW = 1.7; // times its own light while pointed at
 const PX = 4000; // of the tablet's screen, to a metre
-const FAR_PX = 1200; // and of its picture from across the hall
+const FAR_PX = 2000; // and of its picture from across the hall
 const BEHIND = [-1, -1]; // the canvas, which .library-canvas keeps it inside of
 
 type Props = {
   textures: InteriorTextures;
-  /** the pointer or the keyboard is on it */
-  highlighted: boolean;
-  /** the reader is on the way to the desk, or at it */
-  near: boolean;
-  /** the reader stands at the desk, so the headphones can be taken */
+  /** the seat the pointer or the keyboard is on, by its id */
+  highlighted: string | null;
+  /** the seat the reader is on the way to, or at; its place in DESKS */
+  desk: number | null;
+  /** they stand there, so the headphones can be taken */
   arrived: boolean;
   listening: Listening;
   onHover: (id: string | null) => void;
@@ -38,29 +38,60 @@ type Props = {
   onWorn: () => void;
 };
 
-/** Scene 7: one seat of the hall's first reading table, with headphones and a tablet to hear the library's books.
-    The table, its chairs and its lamp are the room's own; only the things on it are new. */
-export function AudiobookScene({ textures, highlighted, near, arrived, listening, onHover, onSelect, onWorn }: Props) {
+/** Scene 7: headphones and a tablet at every seat of the hall's two reading tables, to hear the library's books. The
+    tables, their chairs and lamps are the room's own; only the things on them are new. */
+export function AudiobookScene({ textures, highlighted, desk, arrived, listening, ...tell }: Props) {
+  const upright = useThree((s) => s.size.width < s.size.height);
+  const { width, height } = tabletSize(upright ? 0.5 : 2);
+  // Every seat has the same things: they are made once, and only their colours are its own.
+  const things = useMemo(() => ({ pair: headphones(), post: headphoneStand(), shadow: contactShadow(), hole: clearGlass() }), []);
+  const slab = useMemo(() => tablet(width, height), [width, height]);
+  return DESKS.map((look, i) => (
+    <Desk
+      key={look.id}
+      look={look}
+      place={PLACES[i]}
+      things={things}
+      slab={slab}
+      size={{ width, height }}
+      textures={textures}
+      highlighted={highlighted === look.id}
+      near={desk !== null && PLACES[desk].table === PLACES[i].table}
+      arrived={arrived && desk === i}
+      listening={desk === i ? listening : null}
+      busy={listening !== null}
+      {...tell}
+    />
+  ));
+}
+
+type DeskProps = Pick<Props, "textures" | "arrived" | "listening" | "onHover" | "onSelect" | "onWorn"> & {
+  look: DeskLook;
+  place: Place;
+  things: { pair: ReturnType<typeof headphones>; post: ReturnType<typeof headphoneStand>; shadow: THREE.Material; hole: THREE.Material };
+  slab: ReturnType<typeof tablet>;
+  size: { width: number; height: number };
+  highlighted: boolean;
+  /** the reader is at this table, so its screens can be read */
+  near: boolean;
+  /** somebody sits at one of the desks */
+  busy: boolean;
+};
+
+function Desk({ look, place: at, things: { pair, post, shadow, hole }, slab, size: { width, height }, textures, highlighted, near, arrived, listening, busy, onHover, onSelect, onWorn }: DeskProps) {
   const invalidate = useThree((s) => s.invalidate);
   const get = useThree((s) => s.get);
-  const upright = useThree((s) => s.size.width < s.size.height);
-  const looks = useMemo(() => deskLooks(textures), [textures]);
+  const looks = useMemo(() => deskLooks(textures, look), [textures, look]);
   const worn = useMemo(() => {
-    const own = deskLooks(textures); // their own, so they light up alone
+    const own = deskLooks(textures, look); // their own, so they light up alone
     return { looks: own, plain: Object.values(own).map((m) => ({ m, color: m.color.clone() })) };
-  }, [textures]);
-  const shadow = useMemo(() => contactShadow(), []);
-  const hole = useMemo(() => clearGlass(), []);
-  const pair = useMemo(() => headphones(), []);
-  const post = useMemo(() => headphoneStand(), []);
-  const { width, height } = tabletSize(upright ? 0.5 : 2);
-  const slab = useMemo(() => tablet(width, height), [width, height]);
+  }, [textures, look]);
   const { foot, arm } = useMemo(() => {
-    const back = new THREE.Vector3(0, 0, -TABLET.thick).applyQuaternion(tabletPose.quaternion).add(tabletPose.position);
-    const away = new THREE.Vector3(0, 0, -0.055).applyQuaternion(tabletPose.quaternion);
+    const back = new THREE.Vector3(0, 0, -TABLET.thick).applyQuaternion(at.tablet.quaternion).add(at.tablet.position);
+    const away = new THREE.Vector3(0, 0, -0.055).applyQuaternion(at.tablet.quaternion);
     const foot = new THREE.Vector3(back.x + away.x, TOP, back.z + away.z);
     return { foot, arm: tabletStand(back.sub(foot)) };
-  }, []);
+  }, [at]);
 
   const picture = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -76,7 +107,7 @@ export function AudiobookScene({ textures, highlighted, near, arrived, listening
     const serif = getComputedStyle(document.documentElement).getPropertyValue("--font-literata").trim() || "serif";
     const draw = () => {
       if (gone) return;
-      paintFromAfar(picture, SHOWN, serif);
+      paintFromAfar(picture, SHOWN, serif, look.hue);
       invalidate();
     };
     draw();
@@ -85,7 +116,7 @@ export function AudiobookScene({ textures, highlighted, near, arrived, listening
       gone = true;
       picture.dispose();
     };
-  }, [picture, invalidate]);
+  }, [picture, look, invalidate]);
 
   // The headphones on their way between the stand and the reader's head.
   const group = useRef<THREE.Group>(null);
@@ -99,14 +130,14 @@ export function AudiobookScene({ textures, highlighted, near, arrived, listening
       const { size, invalidate } = get();
       if (!group.current) return;
       const { w, lift } = way.current;
-      const { position, quaternion, stretch } = wearing(w, seatedEye(size.width, size.height));
+      const { position, quaternion, stretch } = wearing(at, w, seatedEye(at, size.width, size.height));
       group.current.position.copy(position).y += lift;
       group.current.quaternion.copy(quaternion);
       group.current.scale.set(stretch, 1, 1);
       group.current.visible = w < 1; // on the head nobody sees them
       invalidate();
     },
-    [get],
+    [get, at],
   );
   useEffect(() => {
     place();
@@ -127,7 +158,7 @@ export function AudiobookScene({ textures, highlighted, near, arrived, listening
     return () => void tween.kill();
   }, [listening, place]);
 
-  const lit = highlighted && !listening;
+  const lit = highlighted && !busy;
   useEffect(() => {
     const tween = gsap.to(way.current, {
       glow: lit ? GLOW : 1,
@@ -142,27 +173,27 @@ export function AudiobookScene({ textures, highlighted, near, arrived, listening
     return () => void tween.kill();
   }, [lit, worn, place]);
 
-  const { x, z } = hall.tables[0];
-  const zone = { x: [x[1] - 1.35, x[1] - 0.02], y: [hall.room.floor, TOP + 0.42], z: [z[0] - 0.05, (z[0] + z[1]) / 2 - 0.2] };
+  const [right, end] = [at.table.x[1], at.middle + at.side * 1.15];
+  const zone = { x: [right - 1.35, right - 0.02], y: [hall.room.floor, TOP + 0.42], z: [end, at.middle + at.side * 0.2].sort((a, b) => a - b) };
   const middle = (r: number[]) => (r[0] + r[1]) / 2;
   return (
     <>
-      <group position={headphonesPose.position} rotation-y={headphonesPose.turn}>
-        <mesh geometry={post.walnut} material={looks.walnut} />
+      <group position={at.headphones.position} rotation-y={at.headphones.turn}>
+        <mesh geometry={post.black} material={looks.black} />
         <mesh geometry={post.brass} material={looks.brass} />
         <mesh rotation-x={-Math.PI / 2} position-y={0.0012} material={shadow} scale={0.2}>
           <planeGeometry />
         </mesh>
       </group>
-      <group ref={group} position={HUNG}>
+      <group ref={group} position={at.hung}>
         {(["shell", "leather", "brass", "dark"] as const).map((part) => (
           <mesh key={part} geometry={pair[part]} material={worn.looks[part]} frustumCulled={false} />
         ))}
       </group>
 
-      <group position={tabletPose.position} quaternion={tabletPose.quaternion}>
-        <mesh geometry={slab.body} material={looks.shell} />
-        <mesh geometry={slab.glass} material={looks.dark} />
+      <group position={at.tablet.position} quaternion={at.tablet.quaternion}>
+        <mesh geometry={slab.body} material={looks.tablet} />
+        <mesh geometry={slab.glass} material={looks.frame} />
         <mesh geometry={slab.screen}>
           {/* Near the desk the screen is a hole in the picture, and the page's own HTML stands behind it: sharp as any
               text, and the headphones still pass before it. */}
@@ -170,19 +201,19 @@ export function AudiobookScene({ textures, highlighted, near, arrived, listening
         </mesh>
         {near && (
           <Html transform distanceFactor={400 / PX} zIndexRange={BEHIND} pointerEvents="none">
-            <Welcome width={width * PX} height={height * PX} />
+            <Welcome width={width * PX} height={height * PX} hue={look.hue} />
           </Html>
         )}
       </group>
       <group position={foot}>
-        <mesh geometry={arm.shell} material={looks.shell} />
+        <mesh geometry={arm.shell} material={looks.tablet} />
         <mesh rotation-x={-Math.PI / 2} position-y={0.0012} material={shadow} scale={0.26}>
           <planeGeometry />
         </mesh>
       </group>
 
       {lit && (
-        <Html position={[headphonesPose.position.x, TOP + 0.31, headphonesPose.position.z]} zIndexRange={[10, 0]} pointerEvents="none">
+        <Html position={[at.headphones.position.x, TOP + 0.31, at.headphones.position.z]} zIndexRange={[10, 0]} pointerEvents="none">
           <div className="dark pointer-events-none absolute bottom-0 w-max -translate-x-1/2 animate-in rounded-lg bg-background/85 px-3.5 py-2 text-center text-foreground shadow-lg duration-150 select-none fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none">
             <p className="font-serif text-[0.95rem] leading-snug">Smriti Audiobooks</p>
             <p className="text-xs text-muted-foreground">{arrived ? "Put on the headphones" : "Sit down and listen"}</p>
@@ -195,12 +226,12 @@ export function AudiobookScene({ textures, highlighted, near, arrived, listening
         position={[middle(zone.x), middle(zone.y), middle(zone.z)]}
         onPointerMove={(e: ThreeEvent<PointerEvent>) => {
           e.stopPropagation();
-          if (e.pointerType === "mouse" && e.buttons === 0) onHover(DESK);
+          if (e.pointerType === "mouse" && e.buttons === 0) onHover(look.id);
         }}
         onPointerOut={() => onHover(null)}
         onClick={(e: ThreeEvent<MouseEvent>) => {
           e.stopPropagation();
-          if (e.delta <= DRAG) onSelect(DESK, 0);
+          if (e.delta <= DRAG) onSelect(look.id, 0);
         }}
       >
         <boxGeometry args={[zone.x[1] - zone.x[0], zone.y[1] - zone.y[0], zone.z[1] - zone.z[0]]} />

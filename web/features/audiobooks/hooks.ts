@@ -44,7 +44,7 @@ const RESTS = 450; // milliseconds on a card before a few words about it are ask
 const known = new Map<number, string | null>(); // while the page is open; the server never stores them
 
 /** A few words about a book, written by Sarvam's model. undefined while they are on their way, null when there are none. */
-export function useAbout(book: { id: number; title: string; author: string; genre: string } | undefined): string | null | undefined {
+export function useAbout(book: { id: number; title: string; author: string; genre: string; about?: string } | undefined): string | null | undefined {
   const { apiFetch } = useApi();
   const [, setTick] = useState(0);
   const ask = useCallback(
@@ -60,7 +60,7 @@ export function useAbout(book: { id: number; title: string; author: string; genr
     [apiFetch],
   );
   useEffect(() => {
-    if (!book || known.has(book.id)) return;
+    if (!book || book.about !== undefined || known.has(book.id)) return;
     if (!book.author) {
       known.set(book.id, null); // nobody could say which book it is
       return;
@@ -68,5 +68,6 @@ export function useAbout(book: { id: number; title: string; author: string; genr
     const timer = setTimeout(() => void ask(book), RESTS);
     return () => clearTimeout(timer);
   }, [book, ask]);
+  if (book?.about !== undefined) return book.about || null;
   return book ? (book.author ? known.get(book.id) : null) : null;
 }

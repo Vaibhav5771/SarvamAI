@@ -3,6 +3,7 @@
 import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Heart } from "lucide-react";
 import type { ReactNode } from "react";
 
+import HoldButton from "@/components/kokonutui/hold-button";
 import { cn } from "@/lib/utils";
 
 const QUIET =
@@ -23,10 +24,12 @@ type Props = {
   onStep: (way: 1 | -1) => void;
   onMark: (marks: Marks) => void;
   onClose: () => void;
+  /** only for a book the reader brought: takes it out of the library */
+  onRemove?: () => void;
 };
 
 /** What a reader can do with the book in their hands, kept to the edge of the picture. */
-export function BookActions({ readable, marks, failed, back, on, onRead, onStep, onMark, onClose }: Props) {
+export function BookActions({ readable, marks, failed, back, on, onRead, onStep, onMark, onClose, onRemove }: Props) {
   const label = (text: ReactNode) => <span className="max-md:sr-only">{text}</span>;
   return (
     <div className="flex animate-in flex-col items-center gap-1 delay-[2200ms] duration-700 fill-mode-both fade-in-0 motion-reduce:animate-none motion-reduce:delay-0 md:absolute md:top-1/2 md:right-[max(1rem,2.5vw)] md:-translate-y-1/2 md:items-start">
@@ -53,6 +56,11 @@ export function BookActions({ readable, marks, failed, back, on, onRead, onStep,
           <ArrowLeft aria-hidden className="size-4" />
           {label("Back to Bookshelf")}
         </button>
+        {onRemove && (
+          <HoldButton onHoldComplete={onRemove} resetAfter={0} holdingLabel={label("Keep holding")} completeLabel={label("Removed")} aria-label="Hold to remove this book" title="Hold to remove this book from the library" className="pointer-events-auto dark h-11 min-w-0 rounded-full border-transparent bg-transparent text-sm md:min-w-44 dark:border-transparent dark:bg-transparent">
+            {label("Hold to remove")}
+          </HoldButton>
+        )}
       </div>
       {failed && (
         <p role="alert" className="max-w-52 rounded-xl bg-background/70 px-3 py-2 text-xs backdrop-blur-sm">

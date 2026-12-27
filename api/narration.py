@@ -12,7 +12,7 @@ from typing import NamedTuple
 import config
 import speech
 from answer import LANGUAGE_NAMES, AnswerParseError, ChatUsage, _get_client
-from books_repo import get_book
+from books_repo import get_book, known_as
 
 VOICES = {
     "en-IN": "shubh_en_audiobook",
@@ -95,13 +95,13 @@ def _spoken(title: str, row: sqlite3.Row) -> str:
 def original(conn: sqlite3.Connection, book_id: int, page_no: int) -> str:
     """The English words read out on a page."""
     row = conn.execute("SELECT page_no, text FROM pages WHERE book_id = ? AND page_no = ?", (book_id, page_no)).fetchone()
-    return _spoken(get_book(conn, book_id)["title"], row) if row else ""
+    return _spoken(known_as(get_book(conn, book_id)), row) if row else ""
 
 
 def find_page(conn: sqlite3.Connection, book_id: int, start: int, step: int = 1) -> int | None:
     """The nearest page with something to read out, from `start` on or back.
     Some pages hold nothing but notes."""
-    title = get_book(conn, book_id)["title"]
+    title = known_as(get_book(conn, book_id))
     begin = begins(title)
     if step > 0:
         start = max(start, begin)

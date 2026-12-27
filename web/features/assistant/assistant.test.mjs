@@ -112,3 +112,16 @@ test("a WAV cut anywhere gives the same samples, whatever sizes its header claim
     assert.deepEqual(got.map((s) => Math.round(s * 32768)), Array.from({ length: 50 }, (_, i) => i * 300 - 7000));
   }
 });
+
+test("an introduction is told only when nobody is speaking or waiting", () => {
+  const tell = { type: "tell", text: LINE };
+  assert.equal(play([tell]).call.phase, "speaking");
+  assert.equal(play([tell, "said"]).call.phase, "idle");
+  const live = play(["start", "ready", tell]);
+  assert.deepEqual([live.call.phase, live.call.saying], ["speaking", LINE]);
+  assert.equal(play([partial("wait, where")], live.call).call.phase, "hearing"); // and it can be spoken over
+  for (const before of [["start"], ["start", "ready", "speech_start"], ["start", "ready", final("how?")], speaking]) {
+    const { call } = play(before);
+    assert.equal(step(call, { type: "tell", text: "other" })[0], call);
+  }
+});

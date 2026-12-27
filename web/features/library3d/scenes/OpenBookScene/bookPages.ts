@@ -20,6 +20,8 @@ export type BookRecord = {
   textless?: boolean;
   /** why there is no text to show, when there is none */
   missing?: string;
+  /** the reader brought it: what it is about is what stands on its card */
+  mine?: boolean;
 };
 
 /** One printed page. The first is on the right, as in any book. */
@@ -58,7 +60,7 @@ function cutShort(lines: Line[]): Line[] {
     the reader already has the book open, and may not move the pages after it. */
 export function frontPages(record: BookRecord, width: number, measure: (t: string) => number): Printed[] {
   const facts = known([["Genre", record.genre], ["Dates from", record.published], ["Edition", record.edition], ["Reading", record.status]]);
-  const rows = known([["Length", record.pages ? `${record.pages} pages` : undefined], ["Reading time", record.pages ? hours(record.pages) : undefined], ["Text from", record.source], ["Full text", record.textless ? "Not in Smriti yet" : undefined], ["Summary by", record.summary ? "Sarvam AI" : undefined]]);
+  const rows = known([["Length", record.pages ? `${record.pages} pages` : undefined], ["Reading time", record.pages ? hours(record.pages) : undefined], ["Text from", record.source], ["Full text", record.textless ? "Not in Smriti yet" : undefined], ["Summary by", record.summary && !record.mine ? "Sarvam AI" : undefined], ["Kept for", record.mine ? "You alone" : undefined]]);
   const quote = !record.summary && !!record.opening;
   const body = record.summary ?? record.opening ?? record.missing ?? "";
   const lines = setLines(body, width * (1 - 2 * TYPE.side), measure, TYPE.indent);

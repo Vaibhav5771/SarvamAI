@@ -3,6 +3,7 @@
 import { ArrowLeft, Headphones } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import StackedEmptyState from "@/components/kokonutui/stacked-empty-state";
 import { useApi } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +13,7 @@ import { useNarrator } from "./hooks";
 import { Library } from "./Library";
 import { type Audiobook, audiobooks, type Stored } from "./catalogue";
 import { NowPlaying } from "./NowPlaying";
+import { Segments } from "./Segments";
 import { MAIN, TEXT } from "./styles";
 
 const SPOKEN = [...LANGUAGES].sort((a, b) => a.name.localeCompare(b.name)); // English, the books' own, comes first
@@ -21,7 +23,7 @@ type Kept = { rate: number; volume: number };
 
 /** What is on the tablet's screen in the picture. The screen is seen squarely, so these are plain controls laid
     exactly over it; AudiobookScene draws the tablet around them. */
-export default function AudiobookTablet({ leaving, onLeave }: { leaving: boolean; onLeave: () => void }) {
+export default function AudiobookTablet({ hue, leaving, onLeave }: { /** of this seat's glow; see DESKS */ hue: number; leaving: boolean; onLeave: () => void }) {
   const { apiFetch } = useApi();
   const { narrator, view } = useNarrator();
   const frame = useRef<HTMLDivElement>(null);
@@ -133,7 +135,7 @@ export default function AudiobookTablet({ leaving, onLeave }: { leaving: boolean
           style={{ width: size.width, height: size.height, borderRadius: Math.min(size.width, size.height) * 0.03 }}
           className="pointer-events-auto relative flex animate-in flex-col overflow-hidden bg-(--tablet) text-foreground scheme-dark duration-700 outline-none @container fade-in-0 motion-reduce:animate-none"
         >
-          <span aria-hidden className="tablet-glow absolute inset-0" />
+          <span aria-hidden className="tablet-glow absolute inset-0" style={{ filter: `hue-rotate(${hue}deg)` }} />
           <span aria-hidden className="absolute inset-0 opacity-55 transition-[background-color] duration-700" style={{ backgroundColor: book?.cloth ?? "transparent", maskImage: "radial-gradient(48% 62% at 30% 56%, black, transparent)" }} />
           <div className="relative flex min-h-0 flex-1 flex-col">
             <header className="flex h-15 shrink-0 items-center gap-2 px-5">
@@ -150,20 +152,13 @@ export default function AudiobookTablet({ leaving, onLeave }: { leaving: boolean
                   </span>
                 </h1>
               )}
-              <div role="group" aria-label="Narrated in" className="ml-auto flex rounded-full border border-white/10 bg-white/7 p-0.5">
-                {SPOKEN.map(({ code, label, name }) => (
-                  <button
-                    key={code}
-                    type="button"
-                    aria-pressed={lang === code}
-                    aria-label={name}
-                    onClick={() => code !== lang && speakIn(code)}
-                    className={cn("h-8 cursor-pointer rounded-full px-2.5 text-[0.8125rem] text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-foreground/16 aria-pressed:text-foreground", code !== "en-IN" && "font-indic")}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <Segments
+                label="Narrated in"
+                options={SPOKEN.map(({ code, label, name }) => ({ value: code, label, name, className: code !== "en-IN" ? "font-indic" : undefined }))}
+                value={lang}
+                onChange={speakIn}
+                className="ml-auto"
+              />
             </header>
             {failed ? (
               <div role="alert" className="m-auto grid justify-items-center gap-4 px-6 text-center">
@@ -177,7 +172,7 @@ export default function AudiobookTablet({ leaving, onLeave }: { leaving: boolean
                 Fetching the audiobooks…
               </p>
             ) : !book ? (
-              <p className="m-auto px-6 text-center text-sm text-muted-foreground">There is no book to listen to yet.</p>
+              <StackedEmptyState icon={Headphones} title="Nothing to listen to yet" description="Bring a book to the front desk and tick Audiobooks, and it will be here." actions={null} className="empty-shelf m-auto" />
             ) : open ? (
               <NowPlaying key={book.id} book={book} narrator={narrator} view={view} lang={lang} rate={rate} volume={volume} onRate={(rate) => keep({ rate })} onVolume={(volume) => keep({ volume })} asking={asking} onAsking={setAsking} onBook={books.length > 1 ? toBook : null} />
             ) : (

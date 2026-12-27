@@ -5,7 +5,10 @@ import { useMemo } from "react";
 import * as THREE from "three";
 
 import { bakedMaterial, glassMaterial } from "../../materials/baked";
+import { lampMaterial } from "../InteriorScene/looks";
 import { MODEL_URL, type ExteriorTextures } from "./assets";
+
+const indoors = (look: Pick<Parameters<typeof bakedMaterial>[0], "color" | "light">) => bakedMaterial({ ...look, roughness: 0.95, mirrors: false });
 
 /* Surface looks by the material names set in tools/library-model/exterior.py.
    Colours are linear multipliers, the same numbers the bake used. */
@@ -21,17 +24,22 @@ function materials(t: ExteriorTextures): Record<string, THREE.Material> {
     paving: bakedMaterial({ map: t.paving, normalMap: t.pavingN, color: [1.15, 1.1, 1.04], roughness: 0.6, light: t.lightPaving, relief: 0.8, drift: 0.3 }),
     grass: bakedMaterial({ map: t.grass, color: [0.42, 0.52, 0.27], roughness: 1, light: t.lightLawn, drift: 0.7 }),
     soffit: bakedMaterial({ color: [0.42, 0.235, 0.115], roughness: 0.5, light }),
-    plaster: bakedMaterial({ color: [0.74, 0.69, 0.62], roughness: 0.95, light }),
-    floor: bakedMaterial({ color: [0.46, 0.36, 0.26], roughness: 0.4, light }),
-    wood: bakedMaterial({ color: [0.27, 0.135, 0.062], roughness: 0.5, light }),
     soil: bakedMaterial({ color: [0.06, 0.042, 0.03], roughness: 1, light }),
     "wood:vertex": bakedMaterial({ color: [0.27, 0.135, 0.062], roughness: 0.5, light: "vertex" }),
     metal: bakedMaterial({ color: [0.05, 0.046, 0.043], roughness: 0.38, metalness: 0.3, light: "vertex" }),
     steel: bakedMaterial({ color: [0.62, 0.58, 0.52], roughness: 0.28, metalness: 0.55, light: "vertex" }),
-    blind: bakedMaterial({ color: [0.78, 0.72, 0.62], roughness: 0.95, light: "vertex" }),
+    blind: bakedMaterial({ color: [0.78, 0.78, 0.77], roughness: 0.95, light: "vertex" }),
     sign: bakedMaterial({ color: [0.8, 0.76, 0.68], roughness: 0.35, metalness: 0.3, light: "vertex" }),
     books: bakedMaterial({ color: "white", roughness: 0.75, light: "vertex" }), // their colour is baked in
     lamp,
+    // the rooms behind the windows, in the lobby's black and white (InteriorScene/looks.ts)
+    white: indoors({ color: [0.78, 0.78, 0.77], light }),
+    "white:vertex": indoors({ color: [0.78, 0.78, 0.77], light: "vertex" }),
+    "black:vertex": indoors({ color: [0.02, 0.02, 0.021], light: "vertex" }),
+    "fabric:vertex": indoors({ color: [0.075, 0.076, 0.08], light: "vertex" }),
+    ceiling: indoors({ color: [0.22, 0.22, 0.22], light }),
+    tile: indoors({ color: [0.225, 0.225, 0.225], light }),
+    led: lampMaterial(),
     glass: glassMaterial(t.skyAll),
   };
 }

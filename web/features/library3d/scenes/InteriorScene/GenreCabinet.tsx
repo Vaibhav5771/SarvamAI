@@ -10,12 +10,14 @@ import hall from "../../data/interior.json" with { type: "json" };
 import { OpenBookScene, type Reading } from "../OpenBookScene/OpenBookScene";
 import { type InteriorTextures, useInteriorModel } from "./assets";
 import { BakedRow } from "./bookModel";
-import { booksOf } from "./books";
+import { booksOf, type Upload } from "./books";
 import { BookTag } from "./BookTag";
 import { BookTargets } from "./BookTargets";
 import { CabinetDoors } from "./CabinetDoors";
 import { doorAt } from "./doors";
 import { bookLooks, cabinetLooks, dress } from "./looks";
+import { shelved } from "./ownBooks";
+import { ownCabinet } from "./ownCabinet";
 import { SignText } from "./SignText";
 import { SpineTitles } from "./SpineTitles";
 
@@ -28,6 +30,8 @@ const LIGHT = { behind: 0.5, plain: 1, hovered: 1.38, chosen: 1.22, dimmed: 0.5,
 type Props = {
   /** one entry of data/interior.json; its id names the cabinet's node in the model */
   genre: Genre;
+  /** the reader's own books, when it is their cabinet */
+  own?: Upload[];
   textures: InteriorTextures;
   /** the pointer or the keyboard is on it */
   highlighted: boolean;
@@ -47,25 +51,25 @@ type Props = {
   onPick: (book: number) => void;
 };
 
-/** One genre's bookcase: walnut, books, glazed doors and a lit sign, placed and labelled from its entry in the data.
+/** One genre's bookcase: white laminate, books, glazed doors and a lit sign, placed and labelled from its entry in the data.
     Chosen, it brightens and the others dim; its doors stay shut until the reader clicks one. */
-export function GenreCabinet({ genre, textures, highlighted, role, door, reading, pointed, book, open, onHover, onSelect, onPoint, onPick }: Props) {
+export function GenreCabinet({ genre, own, textures, highlighted, role, door, reading, pointed, book, open, onHover, onSelect, onPoint, onPick }: Props) {
   const { nodes } = useInteriorModel();
   const { width, height } = genre;
   const invalidate = useThree((s) => s.invalidate);
   const looks = useMemo(() => cabinetLooks(textures, genre.back), [textures, genre.back]);
+  const list = useMemo(() => (own ? shelved(own) : booksOf(genre)), [own, genre]);
   const model = useMemo(() => {
-    const copy = nodes[genre.id].clone(true);
+    const copy = own ? ownCabinet(nodes, list) : nodes[genre.id].clone(true);
     copy.position.set(0, 0, 0); // the data says where it stands, not the model
     copy.rotation.set(0, 0, 0);
     return dress(copy, looks);
-  }, [nodes, genre.id, looks]);
+  }, [nodes, genre.id, own, list, looks]);
 
   // Titles are too small to read from anywhere else, so a cabinet prints them when it is first chosen.
   const [printed, setPrinted] = useState(false);
   if (role === "chosen" && !printed) setPrinted(true);
 
-  const list = useMemo(() => booksOf(genre), [genre]);
   const row = useMemo(() => {
     const mesh = printed && model.getObjectByName(`${genre.id}-books`);
     return mesh instanceof THREE.Mesh ? new BakedRow(mesh) : null;
@@ -74,7 +78,8 @@ export function GenreCabinet({ genre, textures, highlighted, role, door, reading
   // One book moves at a time: the next one waits until the last stands in its row again.
   const [live, setLive] = useState<number | null>(null);
   const wanted = book ?? pointed;
-  if (live === null && wanted !== null) setLive(wanted);
+  if (live !== null && !list[live]) setLive(null); // taken out of the library
+  else if (live === null && wanted !== null && list[wanted]) setLive(wanted);
   const stage = live !== wanted ? "shelf" : live === book ? "hands" : "peek";
 
   // Everything on the cabinet catches more or less light together, as if its lamps were turned up or down.
@@ -107,7 +112,7 @@ export function GenreCabinet({ genre, textures, highlighted, role, door, reading
       <primitive object={model} />
       <SignText text={genre.label} width={width - 0.3} height={sign - 0.1} position={[0, height - sign / 2, depth / 2 + 0.034]} material={looks.sign} />
       {printed && <SpineTitles list={list} out={live} material={looks.title} />}
-      {row && live !== null && (
+      {row && live !== null && list[live] && (
         <OpenBookScene
           key={`book-${live}`}
           genre={genre}
@@ -124,9 +129,9 @@ export function GenreCabinet({ genre, textures, highlighted, role, door, reading
           onHome={() => setLive(null)}
         />
       )}
-      {pointed !== null && book === null && <BookTag key={`tag-${pointed}`} book={list[pointed]} />}
+      {pointed !== null && list[pointed] && book === null && <BookTag key={`tag-${pointed}`} book={list[pointed]} />}
       {/* A door waits for the book that came out of it. */}
-      <CabinetDoors genre={genre} frame={looks.door} glass={looks.pane} shadow={looks.shadow} door={live === null ? door : doorAt(genre, list[live].x)} />
+      <CabinetDoors genre={genre} frame={looks.door} glass={looks.pane} shadow={looks.shadow} door={live === null || !list[live] ? door : doorAt(genre, list[live].x)} />
       {row && reading && <BookTargets row={row} books={reachable} drag={DRAG} onPoint={onPoint} onPick={onPick} />}
       {/* One plain box takes the pointer for hundreds of books. Unseen, but still hit. */}
       <mesh

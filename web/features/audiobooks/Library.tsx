@@ -9,7 +9,8 @@ import { CardStack } from "./CardStack";
 import { Cover } from "./Cover";
 import { useAbout } from "./hooks";
 import { type Audiobook, genresOf } from "./catalogue";
-import { CHIP, MAIN } from "./styles";
+import { Segments } from "./Segments";
+import { MAIN } from "./styles";
 
 type Props = { books: Audiobook[]; selected: number; onSelect: (id: number) => void; onPlay: () => void };
 
@@ -27,12 +28,8 @@ export function Library({ books, selected, onSelect, onPlay }: Props) {
 
   return (
     <div className="flex min-h-0 flex-1 animate-in flex-col duration-500 fade-in-0 motion-reduce:animate-none">
-      <div role="group" aria-label="Genre" className="flex shrink-0 gap-1.5 overflow-x-auto px-5 pb-2 [scrollbar-width:none]">
-        {[null, ...genresOf(books)].map((g) => (
-          <button key={g ?? "all"} type="button" aria-pressed={genre === g} onClick={() => choose(g)} className={CHIP}>
-            {g ?? "All"}
-          </button>
-        ))}
+      <div className="shrink-0 overflow-x-auto px-5 pb-2 [scrollbar-width:none]">
+        <Segments label="Genre" options={[null, ...genresOf(books)].map((g) => ({ value: g, label: g ?? "All" }))} value={genre} onChange={choose} />
       </div>
 
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 px-5 pb-4 @3xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] @3xl:grid-rows-1 @3xl:gap-8 @3xl:pb-0">

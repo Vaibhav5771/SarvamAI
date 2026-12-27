@@ -20,7 +20,7 @@ export type Call = {
 
 export type CallEvent =
   | { type: "start" | "ready" | "speech_start" | "speech_end" | "nothing" | "said" | "failed" | "mute" | "unmute" | "hush" | "end" }
-  | { type: "partial" | "final" | "typed" | "answered"; text: string };
+  | { type: "partial" | "final" | "typed" | "answered" | "tell"; text: string };
 
 export type Effect = { do: "duck" | "unduck" | "stop" | "abort" | "hangup" } | { do: "ask"; text: string };
 
@@ -101,6 +101,8 @@ export function step(call: Call, event: CallEvent): [Call, Effect[]] {
 
     case "answered":
       return call.phase === "thinking" ? [{ ...call, phase: "speaking", saying: event.text }, []] : same;
+    case "tell": // something nobody asked for: never over the reader, or in place of their answer
+      return call.phase === "idle" || call.phase === "listening" ? [{ ...call, phase: "speaking", saying: event.text, asked: "" }, []] : same;
     case "nothing":
     case "failed":
       return call.phase === "thinking" ? [{ ...call, phase: rest, asked: "" }, []] : same;

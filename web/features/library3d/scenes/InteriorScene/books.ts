@@ -5,11 +5,14 @@ import spines from "../../data/spines.json" with { type: "json" };
 
 /** One book with its title on the spine. Its place is where the bake stood it, in the cabinet's own coordinates:
     x is the middle of the spine, y its foot, `front` how far out the spine stands. */
-export type Book = { id: number; title: string; author: string; x: number; y: number; w: number; h: number; d: number; front: number; dark: boolean; shelf: number };
+export type Book = { id: number; title: string; author: string; x: number; y: number; w: number; h: number; d: number; front: number; dark: boolean; shelf: number; /** one the reader brought */ own?: Upload };
+
+/** What the library keeps of a book a reader brought; `genre` is one of the hall's ids. */
+export type Upload = { book_id: number; title: string; author: string; genre: string; about: string; n_pages: number };
 
 /** Every book stands this far back: tools/library-model/interior.py, `fill`. */
-const BACK = 0.065 - hall.cabinet.depth / 2;
-const BASE = 0.13;
+export const BACK = 0.065 - hall.cabinet.depth / 2;
+export const BASE = 0.13;
 const EDGE = 0.0008; // less than half the gap between two books
 
 /** A cabinet's titled books; the longest titles go on the tallest. A book's id is its place in this list. */

@@ -10,7 +10,7 @@ export type Room = {
   max: THREE.Vector3;
   /** where the picture was taken */
   eye: THREE.Vector3;
-  /** a camera's white balance: lamplight looks less orange to an eye standing in it */
+  /** a camera's white balance and exposure, for the room as a whole; needs no bake */
   balance: THREE.Vector3;
 };
 
@@ -30,6 +30,8 @@ type Look = {
   max?: number;
   /** indoors: the walls the environment picture was taken between, so reflections stay in place as the reader walks */
   room?: Room;
+  /** false: mirrors nothing, for rooms seen only from outside, where the one picture to mirror is the sky */
+  mirrors?: boolean;
 };
 
 /** A reflected ray, followed to the wall it hits and looked up from where the picture was taken. */
@@ -43,7 +45,7 @@ const ROOM_REFLECTION = /* glsl */ `
 /* All lighting is computed in Blender and stored without surface colour, so the
    page only multiplies it by sharp tiling textures. The standard material still
    does reflections; its own sky light is dropped because the bake has it. */
-export function bakedMaterial({ color, map, normalMap, roughness, metalness = 0, light, relief = 0, drift = 0, max, room }: Look) {
+export function bakedMaterial({ color, map, normalMap, roughness, metalness = 0, light, relief = 0, drift = 0, max, room, mirrors = true }: Look) {
   const vertex = light === "vertex";
   const brightest = max ?? (vertex ? data.vertexMax : data.lightMax);
   const m = new THREE.MeshStandardMaterial({ map: map ?? null, normalMap: normalMap ?? null, roughness, metalness, vertexColors: vertex });
@@ -74,14 +76,14 @@ export function bakedMaterial({ color, map, normalMap, roughness, metalness = 0,
         `${vertex ? `irradiance += vColor.rgb * vColor.rgb * ${(Math.PI * brightest).toFixed(4)};` : "irradiance += texture2D(lightMap, vLightMapUv).rgb * lightMapIntensity;"}
         ${relief ? `irradiance *= clamp(1. + ${relief.toFixed(2)} * dot(normal - nonPerturbedNormal, (viewMatrix * vec4(toSun, 0.)).xyz), .35, 1.7);` : ""}
         ${room ? "irradiance *= balance;" : ""}
-        #ifdef USE_ENVMAP
+        #if defined(USE_ENVMAP) && ${mirrors ? 1 : 0}
           ${room ? ROOM_REFLECTION : "vec3 mirrored = getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);"}
           // dim corners don't mirror the open sky
           radiance += mirrored * ${room ? "balance * " : ""}clamp(dot(irradiance, vec3(.3)), .06, 1.);
         #endif`,
       );
   };
-  m.customProgramCacheKey = () => `baked-${vertex}-${relief}-${drift}-${brightest}-${!!room}`;
+  m.customProgramCacheKey = () => `baked-${vertex}-${relief}-${drift}-${brightest}-${!!room}-${mirrors}`;
   return m;
 }
 
@@ -152,6 +154,6 @@ export const floorShadow = () =>
       varying vec2 vUv;
       void main(){
         float across = 1. - abs(vUv.y * 2. - 1.), along = smoothstep(0., .12, vUv.x) * smoothstep(1., .88, vUv.x);
-        gl_FragColor = vec4(.03, .015, .005, .5 * across * across * along);
+        gl_FragColor = vec4(.012, .012, .013, .5 * across * across * along);
       }`,
   });

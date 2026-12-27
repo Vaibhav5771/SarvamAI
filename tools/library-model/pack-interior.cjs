@@ -16,13 +16,12 @@ async function light(name, max, quality) {
   }
   await sharp(o, { raw: { width: w, height: h, channels: 3 } }).webp({ quality, smartSubsample: true }).toFile(`${OUT}/${name}.webp`);
 }
-const tile = (src, out, quality) => sharp(`${A}/${src}`).resize(1024).webp({ quality, smartSubsample: true }).toFile(`${OUT}/${out}.webp`);
+const tile = (src, out, quality, size = 1536) => sharp(`${A}/${src}`).resize(size).webp({ quality, smartSubsample: true }).toFile(`${OUT}/${out}.webp`);
 
 (async () => {
   await Promise.all([
     light("light", room.lightMax, 90), light("around", room.roomViewMax, 84),
-    tile("laminate_floor_02/Diffuse.jpg", "floor", 80), tile("laminate_floor_02/nor_gl.jpg", "floor-n", 76),
-    tile("walnut_veneer/Diffuse.jpg", "walnut", 78),
+    tile("stone_tiles/Diffuse.jpg", "floor", 76), tile("stone_tiles/nor_gl.jpg", "floor-n", 50, 1024), tile("rug/Diffuse.jpg", "rug", 60, 2048),
   ]);
   // The whole evening sky, rolled the way pack.cjs rolls it, with scene 1's graded slice laid in at the front so the two meet.
   // Below the horizon there is only lawn, so that half stays plain.

@@ -14,6 +14,7 @@ import { useCountdown } from "./hooks";
 import type { Audiobook } from "./catalogue";
 import type { Listening, Narrator, Trouble } from "./narrator";
 import { Range } from "./Range";
+import { Segments } from "./Segments";
 import { MAIN, ROUND, TEXT } from "./styles";
 import { clock } from "./timeline";
 
@@ -278,13 +279,7 @@ export function NowPlaying({ book, narrator, view, lang, rate, volume, onRate, o
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div role="group" aria-label="Speed" className="flex rounded-full bg-foreground/6 p-0.5">
-            {SPEEDS.map((s) => (
-              <button key={s} type="button" aria-pressed={rate === s} aria-label={`${s} times the speed`} onClick={() => onRate(s)} className="h-8 min-w-9 cursor-pointer rounded-full px-1.5 text-xs text-muted-foreground tabular-nums transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-foreground/16 aria-pressed:text-foreground">
-                {s}×
-              </button>
-            ))}
-          </div>
+          <Segments label="Speed" options={SPEEDS.map((s) => ({ value: s, label: `${s}×`, name: `${s} times the speed` }))} value={rate} onChange={onRate} button="min-w-9 px-1.5 text-xs tabular-nums" />
           <label className="flex min-w-24 flex-1 items-center gap-2 @3xl:max-w-36">
             <Volume2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             <span className="sr-only">Volume</span>

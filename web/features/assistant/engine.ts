@@ -27,10 +27,12 @@ export type Verdict = Sound & {
   memory_delta: { fact: string } | null;
 };
 type Line = Sound & { kind: "greeting" | "goodbye" | "unclear"; line: string };
-/** What POST /books/{id}/talk gives back. */
-export type Turn = Answer | Verdict | Line | { kind: "repeat" } | { kind: "other" };
+/** From the hall's guide: `go` is where she walks the reader, and `general` that it isn't from the library's own records. */
+export type Guidance = Sound & { kind: "guide"; line: string; go: string | null; general: boolean };
+/** What POST /books/{id}/talk gives back, and POST /hall/talk. */
+export type Turn = Answer | Verdict | Line | Guidance | { kind: "repeat" } | { kind: "other" };
 
-type Clip = { url: string | null; text: string; lang: string };
+export type Clip = { url: string | null; text: string; lang: string };
 
 export type Note = "no-mic" | "mic-blocked" | "lost" | "silence" | "no-credit" | "no-answer" | "device-voice";
 
@@ -43,7 +45,7 @@ type Outside = {
   onNote: (note: Note) => void;
 };
 
-/** One reader's call about one book: the microphone, the line to the server and the voice,
+/** One reader's call about one book, or about the whole hall: the microphone, the line to the server and the voice,
     moved by callMachine. Not React: the page only draws what it is told. */
 export class CallEngine {
   private call: Call = IDLE;
@@ -56,13 +58,15 @@ export class CallEngine {
   private asking: AbortController | null = null;
   private clips: Clip[] = [];
   private lastTurn: number | null = null;
+  private earlier: [string, string] | null = null; // the hall keeps no turns, so it is told the last one
   private visit = 0; // counts calls, so one that was hung up can't come back
   private speech = 0; // counts things said, for the same reason
   private byDevice = false;
   /** goes up each time the voice is cut off */
   cuts = 0;
 
-  constructor(private bookId: string) {}
+  /** `bookId` is null in the hall, where no book is open. */
+  constructor(private bookId: string | null) {}
 
   attach(outside: Outside) {
     this.outside = outside;
@@ -98,7 +102,7 @@ export class CallEngine {
       return;
     }
     if (!here()) return;
-    const line = await socket("/listen", { book_id: Number(this.bookId), lang: about().lang });
+    const line = await socket("/listen", { ...(this.bookId === null ? { hall: true } : { book_id: Number(this.bookId) }), lang: about().lang });
     if (!here()) return line.close();
     this.socket = line;
     line.onclose = () => here() && this.fail("lost");
@@ -116,6 +120,17 @@ export class CallEngine {
   type(text: string) {
     this.wake();
     this.dispatch({ type: "typed", text });
+  }
+
+  /** Say something nobody asked for. Left unsaid, and false, while the reader speaks or waits for an answer.
+      The page must have been tapped once, or the browser keeps it silent. */
+  tell(clip: Clip) {
+    this.dispatch({ type: "tell", text: clip.text });
+    if (this.call.phase !== "speaking" || this.call.saying !== clip.text) return false;
+    this.wake();
+    this.clips = [clip];
+    void this.speak(this.clips, false);
+    return true;
   }
 
   mute(on: boolean) {
@@ -182,10 +197,10 @@ export class CallEngine {
     const asking = (this.asking = new AbortController());
     let turn: Turn;
     try {
-      const res = await fetch(`/books/${this.bookId}/talk`, {
+      const res = await fetch(this.bookId === null ? "/hall/talk" : `/books/${this.bookId}/talk`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...about(), text, turn_id: this.lastTurn }),
+        body: JSON.stringify({ ...about(), text, ...(this.bookId === null ? { earlier: this.earlier } : { turn_id: this.lastTurn }) }),
         signal: asking.signal,
       });
       if (!res.ok) throw new Error(res.status === 402 ? "no-credit" : "no-answer");
@@ -205,6 +220,7 @@ export class CallEngine {
         this.clips = [say(turn.audio_url, turn.answer)];
         if (turn.turn_back) this.clips.push(say(turn.turn_back_audio_url, turn.turn_back));
       } else this.clips = [say(turn.audio_url, turn.kind === "reply" ? turn.verdict_text : turn.line)];
+      if (turn.kind === "guide") this.earlier = [text, turn.line];
       if (turn.tts_engine === "device") onNote("device-voice");
     }
     await this.speak(this.clips, turn.kind === "goodbye");

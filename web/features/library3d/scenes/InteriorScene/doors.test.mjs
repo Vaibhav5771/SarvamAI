@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { CABINETS } from "../../data/cabinets.ts";
 import books from "../../data/books.json" with { type: "json" };
 import hall from "../../data/interior.json" with { type: "json" };
 import spines from "../../data/spines.json" with { type: "json" };
@@ -17,9 +18,9 @@ const outline = (leaf, width, open) => [
 ];
 
 test("a door never reaches the books, the shelves or the cabinet's front, however far it is open", () => {
-  for (const g of hall.genres) {
+  for (const g of CABINETS) {
     const { leaves, width } = doorsOf(g);
-    const books = Math.max(...spines[g.id].map((s) => s[4]));
+    const books = spines[g.id] ? Math.max(...spines[g.id].map((s) => s[4])) : 0.099; // the furthest a book of one's own stands out: ownBooks.ts
     for (const leaf of leaves)
       for (const open of STEPS) {
         const [a, b, c, d, ...pulls] = outline(leaf, width, open);
@@ -30,7 +31,7 @@ test("a door never reaches the books, the shelves or the cabinet's front, howeve
 });
 
 test("every leaf keeps to its own half of its bay, so any door may move while any other stands", () => {
-  for (const g of hall.genres) {
+  for (const g of CABINETS) {
     const { leaves, width } = doorsOf(g);
     const bay = (g.width - 0.1) / g.bays;
     for (const leaf of leaves) {
@@ -45,7 +46,7 @@ test("every leaf keeps to its own half of its bay, so any door may move while an
 });
 
 test("a click finds the door it lands on", () => {
-  for (const g of hall.genres) {
+  for (const g of CABINETS) {
     for (const leaf of doorsOf(g).leaves) assert.equal(doorAt(g, leaf.x + leaf.side * 0.1), leaf.door);
     assert.equal(doorAt(g, -g.width), 0);
     assert.equal(doorAt(g, g.width), g.bays - 1);
@@ -53,7 +54,7 @@ test("a click finds the door it lands on", () => {
 });
 
 test("open doors leave the reader room", () => {
-  for (const g of hall.genres) assert.ok(doorsOf(g).width < 0.65, g.id);
+  for (const g of CABINETS) assert.ok(doorsOf(g).width < 0.65, g.id);
 });
 
 test("every title has a spine of its own, and no title comes twice", () => {

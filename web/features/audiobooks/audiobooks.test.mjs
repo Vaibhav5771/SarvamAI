@@ -59,6 +59,12 @@ test("any book with text is there, dressed from the hall's shelves", () => {
   assert.deepEqual(genresOf([...all].reverse()), ["Business", "Philosophy", "Your books"]);
 });
 
+test("a reader's own book is there when they asked for it, under the name on its card", () => {
+  const own = { own: true, title: "The Prince", author: "Somebody", genre: "history", about: "Mine.", n_pages: 9 };
+  const all = audiobooks([{ book_id: 4, title: "The Prince", n_pages: 211 }, { ...own, book_id: 20, audiobook: true }, { ...own, book_id: 21, audiobook: false }]);
+  assert.deepEqual(all.map((b) => [b.id, b.author, b.genre, b.about]), [[4, "Niccolò Machiavelli", "Business", undefined], [20, "Somebody", "Your books", "Mine."]]);
+});
+
 // ---- the narrator, with a stand-in for the browser's player and for the API
 
 function setUp({ page = {}, refuse = {} } = {}) {

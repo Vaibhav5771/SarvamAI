@@ -45,6 +45,22 @@ function paint(texture: THREE.CanvasTexture<HTMLCanvasElement>, list: Book[], fa
   texture.needsUpdate = true;
 }
 
+/** The sheet for a list of books: its size, and the lettering on it. */
+function blankSheet(count: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = LONG * COLUMNS;
+  canvas.height = ROW * Math.ceil(count / COLUMNS);
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 16;
+  return t;
+}
+export function spineSheet(list: Book[], family: string) {
+  const t = blankSheet(list.length);
+  paint(t, list, family);
+  return t;
+}
+
 /** Six corners to a title: fold away those of one book, or of none. */
 function leaveOut(geometry: THREE.BufferGeometry, id: number | null) {
   const index = geometry.index!;
@@ -80,15 +96,7 @@ export function SpineTitles({ list, out, material }: { list: Book[]; out: number
     return () => leaveOut(geometry, null);
   }, [geometry, out]);
 
-  const texture = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = LONG * COLUMNS;
-    canvas.height = ROW * Math.ceil(list.length / COLUMNS);
-    const t = new THREE.CanvasTexture(canvas);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 16;
-    return t;
-  }, [list]);
+  const texture = useMemo(() => blankSheet(list.length), [list]);
 
   useEffect(() => {
     let gone = false;

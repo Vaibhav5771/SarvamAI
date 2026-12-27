@@ -63,7 +63,7 @@ moment the file is trimmed — which is what decision 10 exists to beat.
 |---|---|---|
 | 1 | Which half of the brief | **Remembering**, not reading volume |
 | 2 | Language axis | **Book in English, recall in the reader's mother tongue** |
-| 3 | Book source | **User uploads their own PDF + 3–4 pre-loaded Gutenberg titles** |
+| 3 | Book source | **User uploads their own PDF + 3–4 pre-loaded Gutenberg titles.** A PDF with text: up to 600 pages, read free on our server. A scan: up to 50 pages, by Doc AI (27 Dec) |
 | 4 | Core loop | **Conversation with the book** |
 | 5 | Dynamic | **Two-way — it answers, then makes you apply the idea** |
 | 6 | Interface | **A hands-free call: tap once, then just talk, and speak over it to interrupt** (26 Dec, replaces push-to-talk, half-duplex) |
@@ -201,6 +201,10 @@ Embedding a 280-page book costs ₹0.26. Ingest is not the problem. But **a 250-
 PDF upload at ₹0.40/page costs ₹100 — the entire free credit on one book.** That is
 why uploads ship with a 50-page cap and sit second on the cut line.
 
+*Changed 27 Dec:* only a scan goes to Doc AI, and only scans keep that cap, with a limit a day for all readers together (`SCAN_DAILY_PAGES`, 50 pages
+or about ₹22). A PDF with text is read on our own server for nothing, up to 600 pages: a 37-page one took 0.06 s. Filling in its card costs about ₹0.03, and making
+280 pages searchable ₹0.26.
+
 ### Guardrails
 
 - **Cap the spoken answer at ~250 characters** in the prompt *and* with `max_tokens`,
@@ -245,6 +249,21 @@ A question asked while listening goes through the same gate as any other, with t
 it is about that passage (0.44 and up against 0.17 and under for off-topic ones; threshold 0.3). What passes only that must quote the book, or is
 refused. Questions about other books are refused too.
 
+### The hall's guide (27 Dec)
+
+In the hall no book is open, so nothing can be quoted, and the rules above can't check an answer. One Prism request sorts each remark instead
+(about ₹0.004), measured that day in three languages; the scores are beside the thresholds in `api/intent.py`:
+
+- **Off topic** (sport, weather, sums): a fixed line, without the LLM.
+- **A wish to go somewhere** ("take me to Mystery"): a fixed line and a walk, without the LLM. Asked for a book, the LLM names it and code finds its cabinet.
+- **What Meditations, Walden, The Art of War or The Prince says about something**: a fixed line that sends the reader to the page, where the
+  answer comes with its quote. The LLM once made up what Meditations says about anger.
+- **The rest** goes to the LLM with the hall's facts and all 320 titles, each with its cabinet, as a cacheable prefix. Code checks every title it says is here,
+  and its cabinet: a wrong one is tried once more, and then not said. Anything beyond the library's records is marked as general knowledge. That mark is the
+  model's own word, so it is a help and no proof.
+
+Introductions of places are fixed lines, so each is paid for once per language: about ₹4 for all of them. A spoken question costs about ₹0.80, nearly all voice.
+
 ### Rate limits (Pay-as-you-go)
 
 `sarvam-105b` 60/min · embeddings and decisions 120/min · STT 150/min · TTS 150/min ·
@@ -261,8 +280,13 @@ implemented. Every route except `/health` requires a verified Clerk user.
 GET  /health                                   → {ok}            (public)
 
 POST /books/import      {gutenberg_id}         → {book_id}
-POST /books/upload      multipart file         → {book_id, job_id}   ≤50 pages
-GET  /books/{id}/status                        → {state, pages_done}
+GET  /books                                    → the library's own, and those this reader brought and saved
+POST /books/upload      multipart file         → 202 {book_id, n_pages}   ≤40 MB, ≤600 pages, a scan ≤50
+GET  /books/draft                              → the status of the book left on the front desk, or null
+GET  /books/{id}/status                        → {state: reading|draft|failed|saved, pages_done, n_pages,
+                                                   problem, english, form}
+PUT  /books/{id}/form   {title, author, genre, about, on_shelf, audiobook}  → the same status
+DELETE /books/{id}                             → 204, the book and all that was made from it
 GET  /books/{id}/pages?from=&to=               → [{page_no, source_page, text}]
 
 POST /books/{id}/ask    {audio|text, lang, at_page, selected_text?}
@@ -271,11 +295,14 @@ POST /books/{id}/ask    {audio|text, lang, at_page, selected_text?}
 POST /books/{id}/reply  {audio|text, turn_id}
                         → {score, verdict_text, memory_delta, due_at}
 
-WS   /listen            {token, book_id, lang}, then 16 kHz 16-bit mono sound
+WS   /listen            {token, book_id | hall: true, lang}, then 16 kHz 16-bit mono sound
                         → {event: ready|speech_start|partial|final|speech_end|idle|error, text}
 POST /books/{id}/talk   {text, lang, at_page, selected_text?, mode?, turn_id?, listening?}
                         → {kind: question, ...as /ask} | {kind: reply, ...as /reply}
                           | {kind: greeting|goodbye|unclear, line, audio_url} | {kind: repeat|other}
+GET  /hall/places?lang=                        → {place: {line, short, audio_url}}
+POST /hall/talk         {text, lang, at, earlier?: [question, answer]}
+                        → {kind: guide, line, go, general, audio_url} | the last two kinds of /talk
 GET  /books/{id}/narration/{page}?lang=        → {page_no, n_pages, prev, next, next_saved,
                                                    clips: [{audio_url, chars, saved}]}
 GET  /audio/{hash}      → WAV, made on the first request and kept
@@ -301,7 +328,9 @@ empty, and `audio_url` points at the pre-synthesised clip.
 
 ```
 users      clerk_user_id PK, created_at
-books      id, title, source (gutenberg|upload), owner_user_id NULL, n_pages
+books      id, title, source (gutenberg|upload), owner_user_id NULL, n_pages,
+           and for an upload: author, genre, about, lang, on_shelf, audiobook,
+           state, pages_done, problem, created_at
 pages      book_id, page_no, source_page, text
 chunks     book_id, page_no, text
 vectors    book_id, page_no, vec BLOB (768 float32)
@@ -314,7 +343,8 @@ usage_log  id, service, units, unit_type, est_paise, turn_id, ts
 ```
 
 Gutenberg seeds have `owner_user_id = NULL` and are readable by everyone. Uploads are
-owned. `turns` and `memory` are always user-scoped — never return another user's rows.
+owned: `auth.readable_book` stands before every `/books/{id}/…` route and answers 404 to anybody else, and `/listen` asks the same. The PDF itself
+is never stored. A title or author Smriti suggests is only kept if it stands in the file. `turns` and `memory` are always user-scoped — never return another user's rows.
 
 ## Layout
 
@@ -395,7 +425,7 @@ flips the book to its page. Correctable memory list.
 cached audio replayed.
 *Done when:* reopening asks you one thing you got wrong, with no new TTS charge.
 
-**P10 (Dec 29) — PDF upload.** 50-page cap. Doc AI Parse, 20 pages per request.
+**P10 (built Dec 27, at the front desk of the hall) — PDF upload.** 50-page cap for scans. Doc AI Parse, 20 pages per request.
 Persist the markdown; never re-parse.
 *Done when:* an uploaded PDF holds a voice conversation, and the cost is ledgered.
 

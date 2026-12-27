@@ -14,13 +14,13 @@ const BARS = [0.35, 0.8, 0.5, 1, 0.65, 0.3, 0.9, 0.55, 0.75, 0.4, 1, 0.6, 0.85, 
 
 /** The tablet's screen until somebody sits down to it. It is real HTML, set into the picture behind the glass
     (AudiobookScene), so it is as sharp as the page itself at any distance. Sizes are in its own pixels. */
-export function Welcome({ width, height }: { width: number; height: number }) {
+export function Welcome({ width, height, hue }: { width: number; height: number; hue: number }) {
   const upright = height > width;
   const half = (SHOWN.length - 1) / 2;
   const front = SHOWN[Math.ceil(half)];
   return (
     <div style={{ width, height }} className="dark relative overflow-hidden bg-(--tablet) font-sans text-white select-none">
-      <span className="tablet-aurora absolute inset-0" data-upright={upright} />
+      <span className="tablet-aurora absolute inset-0" data-upright={upright} style={{ filter: `hue-rotate(${hue}deg)` }} />
       <div className={cn("relative flex size-full", upright ? "flex-col-reverse items-center justify-center gap-14 text-center" : "items-center justify-between pr-20 pl-22")}>
         <div className={cn("flex flex-col", upright ? "items-center" : "items-start")}>
           <p className="flex items-center gap-3.5 text-[1.9rem] font-medium text-white/80">

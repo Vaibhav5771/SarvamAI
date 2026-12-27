@@ -8,14 +8,20 @@ import { cn } from "@/lib/utils";
 
 import { entrance } from "../AnimationController/entrance";
 import type { Listening } from "../CameraController/InteriorCamera";
-import hall from "../data/interior.json" with { type: "json" };
-import { DESK } from "../scenes/AudiobookScene/screen";
+import { type DeskBook, stageOf } from "@/features/uploads/state";
+import { useOwnBooks } from "@/features/uploads/useOwnBooks";
+
+import { cabinetOf, FRONT_DESK, MINE } from "../data/cabinets";
+import { deskOf, DESKS } from "../scenes/AudiobookScene/screen";
+import type { Upload } from "../scenes/InteriorScene/books";
+import { placeOf, spotOf } from "../scenes/InteriorScene/guide";
 import type { Printed } from "../scenes/OpenBookScene/bookPages";
 import type { Turner } from "../scenes/OpenBookScene/PageTurnController";
 import { HallControls } from "./HallControls";
 import { PANEL, usePanelFits } from "./panel";
 
 const LibraryCanvas = dynamic(() => import("./LibraryCanvas"), { ssr: false });
+const LibraryGuide = dynamic(() => import("./LibraryGuide"), { ssr: false });
 
 /** No WebGL, a failed download or a crash all end the same way: the still picture stays. */
 class KeepPicture extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
@@ -44,6 +50,9 @@ export function LibraryBackdrop() {
   );
 }
 
+const NONE: Upload[] = [];
+const HOME = 2600; // milliseconds: more than a book takes to shut and go back to its shelf
+
 function Backdrop() {
   const inside = usePathname() === "/library";
   const [visit, setVisit] = useState(0);
@@ -65,6 +74,12 @@ function Backdrop() {
   const turner = useRef<Turner | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [looked, setLooked] = useState(false);
+  const { books, refresh } = useOwnBooks(inside);
+  const own = books ?? NONE;
+  const [brought, setBrought] = useState<DeskBook | null>(null); // the book on the front desk
+  const [come, setCome] = useState(false); // Smriti has left her stand and floats beside the reader
+  const [wantedHere, setWantedHere] = useState(true); // false once she was sent back to her stand, until she is called
+  const floating = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const saver = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
@@ -97,6 +112,8 @@ function Backdrop() {
       setBook(null);
       setHovered(null);
       setListening(null);
+      setCome(false);
+      setWantedHere(true);
     },
     [inside],
   );
@@ -139,7 +156,7 @@ function Backdrop() {
   const onSelect = useCallback(
     (id: string, at: number) => {
       if (listening) return; // they are sitting down
-      if (id === DESK && id === target && book === null) {
+      if (deskOf(id) !== null && id === target && book === null) {
         if (arrived) setListening("in");
       } else if (book !== null) setBook(null); // a click past the book in hand puts it back
       else if (id !== target) walkTo(id);
@@ -147,6 +164,14 @@ function Backdrop() {
     },
     [target, arrived, book, listening, walkTo, openDoor],
   );
+  // The book goes back to its place first, and is gone from there.
+  const onRemoved = useCallback(() => {
+    setBook(null);
+    setPointed(null);
+    setTimeout(refresh, HOME);
+  }, [refresh]);
+  const onShelf = useCallback(() => walkTo(MINE.id), [walkTo]);
+  const onTablets = useCallback(() => walkTo(DESKS[0].id), [walkTo]);
   const onListen = useCallback(() => {
     setHovered(null);
     setListening("in");
@@ -172,9 +197,18 @@ function Backdrop() {
     setArrived(true);
     setSettled(true);
   }, []);
+  // Smriti walks them there; every door stays shut, as with the buttons.
+  const onGuided = useCallback((spot: string) => walkTo(spot === "entrance" ? null : spot === "audiobooks" ? DESKS[0].id : spot), [walkTo]);
+  const onCome = useCallback(() => setCome(true), []);
+  const onCall = useCallback(() => setWantedHere(true), []);
+  const onDismiss = useCallback(() => {
+    setWantedHere(false);
+    setCome(false);
+  }, []);
+  const floatsAt = useCallback(() => floating.current?.getBoundingClientRect() ?? null, []);
   const onLook = useCallback(() => setLooked(true), []);
 
-  const highlighted = inside && !listening && (hovered !== target || (hovered === DESK && arrived)) && book === null ? hovered : null;
+  const highlighted = inside && !listening && (hovered !== target || (deskOf(hovered) !== null && arrived)) && book === null ? hovered : null;
   const reading = settled && door !== null && book === null;
 
   return (
@@ -190,9 +224,11 @@ function Backdrop() {
             <KeepPicture key={visit} onFail={() => setFailed(true)}>
               <LibraryCanvas
                 inside={inside}
-                target={hall.genres.find((g) => g.id === target) ?? null}
-                desk={target === DESK}
-                atDesk={target === DESK && arrived}
+                target={cabinetOf(target)}
+                desk={deskOf(target)}
+                atDesk={deskOf(target) !== null && arrived}
+                atFront={target === FRONT_DESK}
+                brought={brought}
                 listening={listening}
                 onWorn={onWorn}
                 onStood={onStood}
@@ -202,6 +238,8 @@ function Backdrop() {
                 reading={reading}
                 pointed={pointed}
                 book={book}
+                own={own}
+                guide={{ wanted: inside && drawn && wantedHere, goal: floatsAt, onCome, onCall }}
                 open={{ pages, turner, aside: atBook && fits ? PANEL : 0, onTurned }}
                 onHover={setHovered}
                 onSelect={onSelect}
@@ -216,6 +254,9 @@ function Backdrop() {
           )}
         </div>
       </div>
+      {inside && !failed && (
+        <LibraryGuide globe={floating} here={come} onStand={!wantedHere} onCall={onCall} onDismiss={onDismiss} spot={spotOf(target)} onGo={onGuided} place={placeOf({ target, door, book, arrived, settled, desk: stageOf(brought), empty: books?.length === 0 })} away={!!listening || atBook || (book !== null && !fits)} />
+      )}
       {inside && (
         <HallControls
           state={failed ? "failed" : drawn ? "ready" : "loading"}
@@ -225,6 +266,12 @@ function Backdrop() {
           hint={!looked && trip === 0}
           reading={settled && door !== null}
           book={book}
+          own={own}
+          onBook={setBrought}
+          onSaved={refresh}
+          onRemoved={onRemoved}
+          onShelf={onShelf}
+          onTablets={onTablets}
           listening={listening}
           onListen={onListen}
           onLeave={onLeave}

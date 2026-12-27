@@ -5,12 +5,12 @@ import { LAMPLIGHT, store } from "../InteriorScene/bookModel";
 import { TABLET } from "./screen";
 
 /** Headphones, their stand and a tablet, built here in metres. The lamp over the table is baked into the room, so its
-    light is painted on their corners the way the bake would have: from above, warm, and dim underneath. */
+    light is painted on their corners the way the bake would have: from above, and dim underneath. */
 
 const LAMP = new THREE.Vector3(-0.25, 0.85, 0.45).normalize();
 
 /** `under` darkens what is close to the table, up to that height. */
-function lit(g: THREE.BufferGeometry, strength = 1, under = 0) {
+export function lit(g: THREE.BufferGeometry, strength = 1, under = 0) {
   const flat = g.index ? g.toNonIndexed() : g;
   const { position, normal } = flat.attributes;
   const n = new THREE.Vector3();
@@ -25,7 +25,7 @@ function lit(g: THREE.BufferGeometry, strength = 1, under = 0) {
   for (const name of Object.keys(flat.attributes)) if (!["position", "normal", "uv", "color"].includes(name)) flat.deleteAttribute(name);
   return flat;
 }
-const join = (list: THREE.BufferGeometry[]) => mergeGeometries(list);
+export const join = (list: THREE.BufferGeometry[]) => mergeGeometries(list);
 const mirrored = (make: (side: 1 | -1) => THREE.BufferGeometry[]) => [...make(1), ...make(-1)];
 
 const CUP = 0.088; // from the middle of the head to the middle of a cup
@@ -72,10 +72,10 @@ export function headphones() {
 export function headphoneStand() {
   const base = new THREE.LatheGeometry([[0.0001, 0], [0.052, 0], [0.054, 0.003], [0.053, 0.0095], [0.05, 0.012], [0.0001, 0.012]].map(([r, y]) => new THREE.Vector2(r, y)), 56);
   const saddle = new THREE.CylinderGeometry(0.022, 0.022, 0.03, 32, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, 0.2055, 0);
-  return { walnut: join([lit(base, 1, 0.012), lit(saddle)]), brass: lit(new THREE.CylinderGeometry(0.0055, 0.0055, 0.2, 20).translate(0, 0.106, 0), 1, 0.05) };
+  return { black: join([lit(base, 1, 0.012), lit(saddle)]), brass: lit(new THREE.CylinderGeometry(0.0055, 0.0055, 0.2, 20).translate(0, 0.106, 0), 1, 0.05) };
 }
 
-const plate = (w: number, h: number, r: number) => {
+export const plate = (w: number, h: number, r: number) => {
   const s = new THREE.Shape();
   const [x, y] = [w / 2, h / 2];
   s.moveTo(-x + r, -y).lineTo(x - r, -y).absarc(x - r, -y + r, r, -Math.PI / 2, 0, false).lineTo(x, y - r).absarc(x - r, y - r, r, 0, Math.PI / 2, false);
@@ -96,7 +96,7 @@ export function tablet(width: number, height: number) {
   const screen = new THREE.ShapeGeometry(plate(width, height, round), 12);
   const { position, uv } = screen.attributes;
   for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / width + 0.5, position.getY(i) / height + 0.5);
-  return { body: lit(body, 0.7), glass: lit(glass, 0.12), screen };
+  return { body: lit(body, 0.7), glass: lit(glass, 0.3), screen };
 }
 
 /** What holds the tablet: a round foot and a bent arm, from the table to the middle of its back.

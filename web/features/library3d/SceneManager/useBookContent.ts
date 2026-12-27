@@ -6,12 +6,13 @@ import { useApi } from "@/lib/api";
 
 import type { Genre } from "../CameraController/hall";
 import { metaFor } from "../data/bookMeta";
+import hall from "../data/interior.json" with { type: "json" };
 import type { Book } from "../scenes/InteriorScene/books";
 import { pageWidth } from "../scenes/InteriorScene/pull";
 import { type BookRecord, frontPages, markOf, openingOf, pageSize, type Printed, linesOf, textPages, TYPE, withMarks } from "../scenes/OpenBookScene/bookPages";
 import type { Marks } from "./BookActions";
 
-type Stored = { book_id: number; title: string; source: string; n_pages: number; progress?: { last_page: number; max_page: number } | null };
+type Stored = { book_id: number; own?: boolean; title: string; source: string; n_pages: number; progress?: { last_page: number; max_page: number } | null };
 type Text = { page_no: number; text: string };
 /** A sentence an answer rests on: exact offsets into a stored page. */
 export type Quote = { page_no: number; start: number; end: number; active: boolean };
@@ -21,6 +22,9 @@ const CHUNK = 8; // stored pages fetched at a time
 const AHEAD = 8; // printed pages kept ready past the open ones
 const RETRY_MS = 2000;
 const BUSY_MS = 8; // the most a frame is held up
+
+const AWAY = "The library’s records can’t be reached just now. Put the book back and take it out again to try once more.";
+const genreName = (id: string) => hall.genres.find((g) => g.id === id)?.label ?? "Your books";
 
 const statusOf = ({ progress, n_pages }: Stored) => (!progress ? "Not started" : progress.max_page >= n_pages ? "Finished" : `On page ${progress.last_page} of ${n_pages}`);
 
@@ -57,7 +61,8 @@ export function useBookContent(genre: Genre, book: Book, turned: number, reading
     void (async () => {
       try {
         const all = await json<Stored[]>("/books");
-        const found = all.find((b) => b.title.toLowerCase() === book.title.toLowerCase()) ?? null;
+        // A reader's own book may well be called like one of the library's.
+        const found = all.find((b) => (book.own ? b.book_id === book.own.book_id : !b.own && b.title.toLowerCase() === book.title.toLowerCase())) ?? null;
         const first = found ? await json<Text[]>(`/books/${found.book_id}/pages?from=1&to=${CHUNK}`) : [];
         if (gone) return;
         setStored(found);
@@ -72,7 +77,7 @@ export function useBookContent(genre: Genre, book: Book, turned: number, reading
       } catch {
         // the marks stay unknown, and their buttons shut
       }
-      if (gone) return;
+      if (gone || book.own) return; // on its card stands what it is about
       try {
         const body = JSON.stringify({ title: book.title, author: book.author, genre: genre.label });
         const written = await json<Note>("/notes", { method: "POST", headers: { "Content-Type": "application/json" }, body });
@@ -112,13 +117,19 @@ export function useBookContent(genre: Genre, book: Book, turned: number, reading
   }, [press]);
 
   const record = useMemo((): BookRecord => {
+    if (book.own) {
+      const { title, author, genre, about } = book.own;
+      const own = { title, author, genre: genreName(genre), summary: about || undefined, mine: true };
+      if (!stored) return { ...own, missing: unreachable ? AWAY : undefined };
+      return { ...own, status: statusOf(stored), pages: stored.n_pages, source: "Your PDF", opening: openingOf(text) };
+    }
     const meta = stored ? metaFor(stored.title) : undefined;
     const base = {
       title: book.title, author: meta?.author ?? book.author, genre: genre.label,
       published: note?.published ?? undefined, summary: note?.summary ?? undefined,
       missing: note === undefined ? "A few words about this book are being written…" : undefined,
     };
-    if (stored === undefined) return { ...base, missing: base.missing ?? (unreachable ? "The library’s records can’t be reached just now. Put the book back and take it out again to try once more." : undefined) };
+    if (stored === undefined) return { ...base, missing: base.missing ?? (unreachable ? AWAY : undefined) };
     if (!stored) return { ...base, textless: true, missing: base.missing ?? "No summary of this book could be written just now. You can still keep it on your shelf, or mark it as a favourite." };
     const opening = note === undefined ? undefined : openingOf(text); // the page changes once, not twice
     return {
@@ -126,7 +137,7 @@ export function useBookContent(genre: Genre, book: Book, turned: number, reading
       edition: meta?.edition,
       status: statusOf(stored),
       pages: stored.n_pages,
-      source: stored.source === "gutenberg" ? "Project Gutenberg" : "Your upload",
+      source: "Project Gutenberg",
       opening,
       missing: base.missing ?? (opening ? undefined : "No summary of this book could be written just now."),
     };
@@ -135,7 +146,7 @@ export function useBookContent(genre: Genre, book: Book, turned: number, reading
   // Setting a whole book takes a moment, so it isn't done again when only the notes in front change.
   const body = useMemo((): Printed[] => {
     if (!press || !stored) return [];
-    const running = { title: book.title, author: metaFor(book.title)?.author ?? book.author, genre: genre.label };
+    const running = { title: book.title, author: (book.own ? undefined : metaFor(book.title)?.author) ?? book.author, genre: genre.label };
     return textPages(running, text, text.length < stored.n_pages, press.width, press.measure);
   }, [press, stored, text, book, genre]);
   const pages = useMemo((): Printed[] => {

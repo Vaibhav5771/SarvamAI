@@ -10,7 +10,7 @@ import { Button } from "@/components/auth/fields";
 import { indicProps } from "@/components/editorial/Editorial";
 import { cn } from "@/lib/utils";
 
-import type { SphereState } from "./Sphere";
+import type { Glass, SphereState } from "./Sphere";
 import { type CallView, LANGUAGES, type Mode } from "./useCall";
 
 const Sphere = dynamic(() => import("./Sphere"), { ssr: false });
@@ -37,10 +37,10 @@ const MODES: { value: Mode; label: string }[] = [
   { value: "argue", label: "Argue with me" },
 ];
 
-const stateOf = ({ call }: CallView): SphereState => (call.muted && call.phase === "listening" ? "muted" : call.phase);
+export const stateOf = ({ call }: CallView): SphereState => (call.muted && call.phase === "listening" ? "muted" : call.phase);
 
 /** The sphere is the button that starts the call, and while it speaks, the one that hushes it. */
-function SphereButton({ view, className }: { view: CallView; className: string }) {
+export function SphereButton({ view, className, ...look }: { view: CallView; className: string; glass?: Glass; asleep?: boolean }) {
   const { engine, call } = view;
   const speaking = call.phase === "speaking";
   const free = call.phase === "idle" || speaking;
@@ -53,12 +53,12 @@ function SphereButton({ view, className }: { view: CallView; className: string }
       onClick={() => (speaking ? engine.hush() : call.phase === "idle" && void engine.start())}
       className={cn("shrink-0 rounded-full", free ? "cursor-pointer" : "cursor-default", FOCUS)}
     >
-      <Sphere state={stateOf(view)} engine={engine} className={className} />
+      <Sphere state={stateOf(view)} engine={engine} className={className} {...look} />
     </button>
   );
 }
 
-function Controls({ view }: { view: CallView }) {
+export function Controls({ view }: { view: CallView }) {
   const { engine, call } = view;
   if (!call.live) return null;
   return (
@@ -74,7 +74,7 @@ function Controls({ view }: { view: CallView }) {
 }
 
 /** What is being said, by either side, so the page reads right with the sound off. */
-function Caption({ view, className }: { view: CallView; className?: string }) {
+export function Caption({ view, className }: { view: CallView; className?: string }) {
   const { call } = view;
   const words = call.heard ? [call.phase === "hearing" ? call.asked : "", call.heard].filter(Boolean).join(" ") : call.phase === "thinking" ? call.asked : "";
   const { lang, className: script } = indicProps(words);
@@ -85,18 +85,18 @@ function Caption({ view, className }: { view: CallView; className?: string }) {
   );
 }
 
-function Status({ view, className }: { view: CallView; className?: string }) {
+export function Status({ view, className, thinking = WORDS.thinking }: { view: CallView; className?: string; /** what she does when asked something */ thinking?: string }) {
   const { call } = view;
   return (
     <p role="status" className={cn("flex items-center gap-2 text-[0.8125rem] font-medium", className)}>
       {/* The one red thing: the microphone is open right now (spec 0001). */}
       {call.live && !call.muted && call.phase !== "connecting" && <span aria-hidden className="size-2 rounded-full bg-recording" />}
-      {WORDS[stateOf(view)]}
+      {call.phase === "thinking" ? thinking : WORDS[stateOf(view)]}
     </p>
   );
 }
 
-function Languages({ view }: { view: CallView }) {
+export function Languages({ view }: { view: CallView }) {
   return (
     <div className="flex justify-center gap-1.5" role="group" aria-label="Language to talk in">
       {LANGUAGES.map(({ code, label, name }) => (

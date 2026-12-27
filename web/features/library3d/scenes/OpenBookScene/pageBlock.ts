@@ -6,8 +6,8 @@ import { along, BOARD, GUTTER, heightOver, lying, type Point, ROWS, SEGMENTS, ty
 
 const INSET = 0.0035; // the boards stand out past the pages by this much
 const THIN = 0.0002; // between the two faces of a leaf
-const PAGE_LIGHT: Tone = [1.62, 1.43, 1.12]; // reading light on the paper
-const CUT: Tone = [1.12, 0.84, 0.4]; // the same light on their cut edges
+const PAGE_LIGHT: Tone = [1.55, 1.51, 1.42]; // reading light on the paper
+const CUT: Tone = [1.02, 0.91, 0.68]; // the same light on their cut edges
 const SUN = [0.42, 0.91]; // where it comes from: over the reader's left shoulder
 
 export type BookState = { /** 0 shut, 1 flat open */ cover: number; /** leaves at rest on the left */ turned: number; /** the one on its way, 0 right to 1 left */ leaf: number | null };

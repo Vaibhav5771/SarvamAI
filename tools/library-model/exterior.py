@@ -9,7 +9,7 @@ Units are metres. x right, y away from the reader, z up. The facade stands on y=
 the reader on y=-34. Light is baked without surface colour, so the page can tile
 sharp brick over it. Anything the reader will later move (the two door leaves) is
 its own object with its origin on the hinge."""
-import json, math, os, random, sys
+import itertools, json, math, os, random, sys
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -36,11 +36,18 @@ MATS = {
     "wood":    (None, (.27, .135, .062), 1, .5, 0),
     "metal":   (None, (.050, .046, .043), 1, .38, .6),
     "steel":   (None, (.62, .58, .52), 1, .25, 1),
-    "blind":   (None, (.78, .72, .62), 1, .9, 0),
+    "blind":   (None, (.78, .78, .77), 1, .9, 0),
     "sign":    (None, (.80, .76, .68), 1, .3, .6),
     "lamp":    (None, (1.0, .80, .56), 1, .5, 0),
     "soil":    (None, (.06, .042, .03), 1, 1, 0),
     "books":   (None, (1, 1, 1), 1, .7, 0),
+    # the rooms behind the windows, as interior.py has the lobby
+    "white":   (None, (.78, .78, .77), 1, .32, 0),
+    "black":   (None, (.020, .020, .021), 1, .5, 0),
+    "ceiling": (None, (.22, .22, .22), 1, .95, 0),
+    "tile":    (None, (.225, .225, .225), 1, .32, 0),                 # what the lobby's stone tiles come to from afar
+    "fabric":  (None, (.075, .076, .080), 1, .95, 0),
+    "led":     (None, (1.0, .96, .90), 1, .5, 0),
 }
 M = {}
 for name, (tex, tint, tile, rough, metal) in MATS.items():
@@ -58,8 +65,8 @@ for name, (tex, tint, tile, rough, metal) in MATS.items():
         if JOB == "preview": L.new(nm.outputs[0], b.inputs["Normal"])
     if name == "books":
         v = N.new("ShaderNodeVertexColor"); v.layer_name = "Albedo"; L.new(v.outputs[0], b.inputs["Base Color"])
-    if name == "lamp":
-        b.inputs["Emission Color"].default_value = (*tint, 1); b.inputs["Emission Strength"].default_value = 6
+    if name in ("lamp", "led"):
+        b.inputs["Emission Color"].default_value = (*tint, 1); b.inputs["Emission Strength"].default_value = 6 if name == "lamp" else 5
 g = bpy.data.materials.new("glass"); g.use_nodes = True; M["glass"] = g
 N, L = g.node_tree.nodes, g.node_tree.links; N.clear()
 mix, tr, gl, fr, out = (N.new("ShaderNode" + k) for k in ("MixShader", "BsdfTransparent", "BsdfGlossy", "Fresnel", "OutputMaterial"))
@@ -69,7 +76,7 @@ L.new(fr.outputs[0], mix.inputs[0]); L.new(tr.outputs[0], mix.inputs[1]); L.new(
 # ------------------------------------------------------------------ geometry
 # Two kinds of surface: "map" quads get their own patch in the light map (walls,
 # floors), "vert" quads store light on their corners (frames, books, handles).
-DENS = {"brick": 30, "stone": 30, "frame": 30, "terrace": 26, "soffit": 22, "plaster": 9, "floor": 10, "wood": 12, "soil": 12}
+DENS = {"brick": 30, "stone": 30, "frame": 30, "terrace": 26, "soffit": 22, "plaster": 9, "floor": 10, "wood": 12, "soil": 12, "white": 9, "ceiling": 9, "tile": 10}
 class Part:
     def __init__(s, name, origin=(0, 0, 0)): s.name, s.o, s.q = name, Vector(origin), []
     def quad(s, p, mat, dens=None, col=None): s.q.append((p, mat, dens or DENS.get(mat, 0), col))
@@ -97,7 +104,7 @@ shell, trim, books, glass = Part("Building"), Part("Trim"), Part("Books"), Part(
 doorL, doorR = Part("DoorLeft", (-1.72, .10, .45)), Part("DoorRight", (1.72, .10, .45))
 gdoorL, gdoorR = Part("DoorLeftGlass", doorL.o), Part("DoorRightGlass", doorR.o)
 LAMPS = []                                                         # (x, y, z, w, d, watts, colour)
-WARM, NEUTRAL = (1, .52, .19), (1, .55, .23)
+WARM, NEUTRAL = (1, .52, .19), (1, .93, .84)                       # outside and by the doors; in the rooms, as in the lobby
 
 # storeys: ground 4.7 m, then 3 x 3.45 m
 FL = [.45, 5.15, 8.6, 12.05]; TOP = 15.5; XL, XR = -27.0, 27.0
@@ -133,23 +140,59 @@ def window(x0, x1, z0, z1, y, mull=(.5,), transom=None, blind=0):
         for c, e in ([(z0 + t, transom), (transom, z1 - t)] if transom else [(z0 + t, z1 - t)]): glass.quad([(a, y + .05, c), (b, y + .05, c), (b, y + .05, e), (a, y + .05, e)], "glass")
     if blind: trim.box("blind", x0 + .06, x1 - .06, y + .2, y + .21, z1 - blind * (z1 - z0), z1, "F")
 
-def room(x0, x1, z0, z1, y0, y1, lit, shelves, seed):
-    """what the reader sees through a window: floor, ceiling, walls, books, light"""
-    r = random.Random(seed)
-    shell.quad([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)], "floor"); shell.quad([(x0, y1, z1), (x1, y1, z1), (x1, y0, z1), (x0, y0, z1)], "plaster")
-    shell.quad([(x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1)][::-1], "plaster"); shell.quad([(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)][::-1], "plaster")
-    if shelves: bookcase(x0, x1, y1 - .02, z0, z0 + 2.65, fine=2); shell.quad([(x0, y1, z0 + 2.65), (x1, y1, z0 + 2.65), (x1, y1, z1), (x0, y1, z1)], "plaster")
-    else: shell.quad([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], "plaster")
-    if not lit: return
-    n = max(1, round((x1 - x0) / 3.3))
+# Every room is fitted out like the lobby (interior.py): white laminate, a slatted ceiling with lines of light set flush
+# in it, and cabinets with the genres' own backs and books.
+GENRES = itertools.cycle(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../web/features/library3d/data/interior.json"), encoding="utf8"))["genres"])
+def rgb(h): return tuple(((int(h[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 for i in (1, 3, 5))
+SLAT, GAP = .09, .41
+CASE, HEAD, STEP = 2.62, .25, .42                                  # a cabinet's height up to its black header, the header, one shelf
+def cabinet(x0, x1, y, z0, r):
+    """one genre's shelves against the back wall, simpler than the lobby's: nobody comes closer than the lawn"""
+    gn = next(GENRES); back, tones = rgb(gn["back"]), [rgb(c) for c in gn["books"]]; n = max(1, round((x1 - x0) / 1.15)); bw = (x1 - x0) / n
+    trim.box("black", x0, x1, y - .27, y, z0, z0 + .07, "F")
+    for i in range(round((CASE - .1) / STEP)):
+        z = z0 + .1 + i * STEP; trim.box("white", x0, x1, y - .32, y, z - .03, z, "FTD")
+        LAMPS.append(((x0 + x1) / 2, y - .305, z + STEP - .042, x1 - x0 - .1, .012, .55 * (x1 - x0), NEUTRAL))   # the light strip under the shelf above
+        for j in range(n):
+            a, b = x0 + j * bw, x0 + (j + 1) * bw; books.quad([(a, y, z - .03), (b, y, z - .03), (b, y, z + STEP - .03), (a, y, z + STEP - .03)], "books", col=back)
+            x = a + .03
+            while x < b - .08:
+                if r.random() < .06: x += r.uniform(.08, .3); continue
+                w = r.uniform(.04, .09); c = [k * r.uniform(.78, 1.15) for k in r.choice(tones)]
+                books.box("books", x, min(x + w, b - .028), y - r.uniform(.2, .26), y, z, z + r.uniform(.6, .86) * STEP, "FT", col=c); x += w + .002
+    for j in range(n + 1): x = min(max(x0 + j * bw, x0 + .025), x1 - .025); trim.box("white", x - .025, x + .025, y - .34, y, z0, z0 + CASE, "FLR")
+    trim.box("black", x0, x1, y - .34, y, z0 + CASE - .03, z0 + CASE + HEAD, "FTD")
+
+def room(x0, x1, z0, z1, y0, y1, level, shelves, seed):
+    """what the reader sees through a window; level: its lamps against the lobby's"""
+    x0, x1 = x0 + .04, x1 - .04                                        # two rooms' walls in one place would shut out each other's light, and bake black
+    r = random.Random(seed); w = x1 - x0; up = z0
+    shell.quad([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)], "tile"); shell.quad([(x0, y1, z1), (x1, y1, z1), (x1, y0, z1), (x0, y0, z1)], "ceiling")
+    shell.quad([(x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1)][::-1], "white"); shell.quad([(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)][::-1], "white")
+    for i in range(1, 5):                                              # joints between the wall panels
+        for x, f in ((x0 + .004, "R"), (x1 - .004, "L")): y = y0 + i * (y1 - y0) / 5; trim.box("black", x, x, y - .01, y + .01, z0, z1 - SLAT, f)
+    if shelves:
+        up += CASE + HEAD; n = max(1, round(w / 3.3)); rc = random.Random(seed + 1)
+        for i in range(n): cabinet(x0 + i * w / n, x0 + (i + 1) * w / n, y1 - .02, z0, rc)
+    shell.quad([(x0, y1, up), (x1, y1, up), (x1, y1, z1), (x0, y1, z1)], "white")
+    n = int(w / GAP); at = x0 + (w - n * GAP) / 2
+    for i in range(n): x = at + (i + .5) * GAP; trim.box("black", x - .022, x + .022, y0, y1, z1 - SLAT, z1, "LRD")
+    k = max(1, round(w / (7 * GAP))); a, b = y0 + .5, y1 - .8
+    for i in range(k):                                                 # between two slats, so never on one
+        x = at + round((i + .5) * n / k) * GAP; trim.box("led", x - .05, x + .05, a, b, z1 - SLAT, z1, "D"); trim.box("black", x - .05, x + .05, a, b, z1 - SLAT, z1, "FLRK")
+        LAMPS.append((x, (a + b) / 2, z1 - SLAT - .01, .1, b - a, 3.7 * level * w * (y1 - y0) / k, NEUTRAL))    # watts by floor area, as the lobby
+    n = max(1, round(w / 3.3))
     for i in range(n):
-        cx = x0 + (i + .5) * (x1 - x0) / n
-        for y in (y0 + 1.5, y0 + 3.9):
-            trim.box("lamp", cx - .75, cx + .75, y - .06, y + .06, z1 - .32, z1 - .26, "FLRD"); LAMPS.append((cx, y, z1 - .35, 1.5, .14, lit, NEUTRAL))
-        if r.random() < .75:                                          # reading table with a lamp
-            trim.box("wood", cx - .9, cx + .9, y0 + 1.9, y0 + 2.7, z0 + .7, z0 + .75, "FLRT")
-            for q in (-.8, .8): trim.box("metal", cx + q - .03, cx + q + .03, y0 + 1.95, y0 + 2.02, z0, z0 + .7, "FLR")
-            trim.box("lamp", cx - .14, cx + .14, y0 + 2.2, y0 + 2.42, z0 + 1.1, z0 + 1.24, "FLRD"); trim.box("metal", cx - .012, cx + .012, y0 + 2.3, y0 + 2.32, z0 + .75, z0 + 1.1, "FLR")
+        cx = x0 + (i + .5) * w / n
+        if r.random() < .75:                                          # the lobby's reading table, turned to the window
+            ty = y0 + 2.3; trim.box("black", cx - 1, cx + 1, ty - .42, ty + .42, z0 + .71, z0 + .75, "FLRT")
+            for q in (-.85, .85): trim.box("metal", cx + q - .025, cx + q + .025, ty - .36, ty + .36, z0, z0 + .71, "FLR")
+            trim.box("metal", cx - .012, cx + .012, ty - .012, ty + .012, z0 + .75, z0 + 1.12, "FLR"); trim.box("metal", cx - .45, cx + .45, ty - .07, ty + .07, z0 + 1.12, z0 + 1.17, "FLRT")
+            trim.box("led", cx - .44, cx + .44, ty - .06, ty + .06, z0 + 1.105, z0 + 1.12, "FD"); LAMPS.append((cx, ty, z0 + 1.095, .85, .1, 3.3, NEUTRAL))
+            if z0 > 1: continue                                        # chairs upstairs are below the sill
+            for q in (-.5, .5):
+                c = cx + q; trim.box("fabric", c - .22, c + .22, ty - .88, ty - .44, z0 + .43, z0 + .48, "FLRT"); trim.box("black", c - .21, c + .21, ty - .9, ty - .87, z0 + .56, z0 + .82, "FLRT")
+                for ax in (-.19, .19): trim.box("metal", c + ax - .011, c + ax + .011, ty - .88, ty - .858, z0, z0 + .82, "FLR")
 
 def wing(x0, x1, n, seed):
     """a run of bays: brick infill, large windows, pale concrete grid in front"""
@@ -163,8 +206,8 @@ def wing(x0, x1, n, seed):
         for h in holes: window(*h, .22, (.36,) if r.random() < .5 else (.64,), blind=r.choice([0, 0, 0, .18, .3, .42]) if s else 0)
         i = 0
         while i < n:                                                   # rooms span one to three bays
-            k = min(n - i, r.choice([1, 2, 2, 3])); lit = r.choice([0, 26, 34, 42]) if s else 46
-            room(x0 + i * bay, x0 + (i + k) * bay, FL[s], z1 - .3, .36, 6.2, lit, s == 0 or r.random() < .7, r.random()); i += k
+            k = min(n - i, r.choice([1, 2, 2, 3])); level = r.choice([.8, .9, 1, 1.1]) if s else 1
+            room(x0 + i * bay, x0 + (i + k) * bay, FL[s], z1 - .3, .36, 6.2, level, True, r.random()); i += k
         if s: shell.box("frame", x0, x1, -.42, 0, z0 - .15, z0 + .15, "FTD")
     for i in range(1, n): shell.box("frame", x0 + i * bay - .12, x0 + i * bay + .12, -.52, 0, 0, TOP, "FLR")
     shell.box("frame", x0, x1, -.42, 0, 0, .3, "FT")
@@ -182,7 +225,7 @@ for c in (-7.35, -3.35, .65, 4.65):
     for dx in (0, .95): slots += [(c + dx, c + dx + .5, 13.35, 15.4), (c + dx, c + dx + .5, 15.62, 17.75)]
 shell.wall("brick", BX0, BX1, BZ0, BZ1, BY, slots, .55, "frame")
 for h in slots: window(*h, BY + .42, ());
-room(BX0 + .3, BX1 - .3, 12.6, 18.4, BY + .56, 2, 24, False, 1)
+room(BX0 + .3, BX1 - .3, 12.6, 18.4, BY + .56, 2, .8, False, 1)
 shell.box("brick", BX0, LEG, BY, 0, 0, BZ0, "FLR"); shell.box("brick", BX0, BX1, BY, 6, TOP - 4.2, BZ1, "LR")
 shell.box("stone", BX0 - .04, BX1 + .04, BY - .04, 6, BZ1, BZ1 + .14, "FLRTD")
 shell.quad([(LEG, 0, BZ0), (BX1, 0, BZ0), (BX1, BY, BZ0), (LEG, BY, BZ0)], "soffit")
@@ -198,7 +241,7 @@ for s in (1, 2):
     holes = [(LEG + (i + .5) * bay - 1.2, LEG + (i + .5) * bay + 1.2, z0 + .55, z1 - .45) for i in range(n)]
     shell.wall("brick", LEG, BX1, z0, z1, 0, holes, .34, "brick")
     for k, h in enumerate(holes): window(*h, .22, (.36,), blind=[0, .2, 0, 0, .3][(k + s) % 5])
-    room(LEG, BX1, z0, z1 - .3, .36, 6.4, 40, True, s)
+    room(LEG, BX1, z0, z1 - .3, .36, 6.4, 1, True, s)
     shell.box("frame", LEG, BX1, -.42, 0, z0 - .15, z0 + .15, "FTD")
 for i in range(1, n): shell.box("frame", LEG + i * bay - .12, LEG + i * bay + .12, -.52, 0, FL[1], BZ0, "FLR")
 
@@ -412,7 +455,7 @@ S.render.threads_mode = "FIXED"; S.render.threads = int(os.environ.get("THREADS"
 S.view_settings.view_transform = "AgX" if "AgX" in bpy.types.ColorManagedViewSettings.bl_rna.properties["view_transform"].enum_items else "Standard"
 
 if JOB == "preview":
-    for t in TREES: tree(*t)
+    for t in [] if os.environ.get("BARE") else TREES: tree(*t)              # BARE=1: a quick look at the building alone
     cam = bpy.data.cameras.new("c"); o = bpy.data.objects.new("c", cam); COL.objects.link(o); S.camera = o
     EY = float(os.environ.get("CAM_Y", -34)); o.location = (float(os.environ.get("CAM_X", 0)), EY, 1.65); o.rotation_euler = (math.pi / 2, 0, 0)
     cam.sensor_fit = "HORIZONTAL"; cam.lens_unit = "FOV"; cam.angle = 2 * math.atan(float(os.environ.get("HALF", 33)) / abs(EY)); cam.shift_y = float(os.environ.get("SHIFT_Y", .19)); cam.shift_x = float(os.environ.get("SHIFT_X", .05)); cam.clip_end = 500

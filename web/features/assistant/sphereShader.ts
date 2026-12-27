@@ -80,6 +80,43 @@ void main() {
 }
 `;
 
+/* A clear shell around the ball. It mirrors the picture taken in the middle of the hall, and its rim
+   darkens a little, or it would be lost before a white wall. */
+export const glassVertex = /* glsl */ `
+varying vec3 vN, vP;
+void main() {
+  vec4 eye = modelViewMatrix * vec4(position, 1.0);
+  vN = normalize(normalMatrix * normal);
+  vP = eye.xyz;
+  gl_Position = projectionMatrix * eye;
+}
+`;
+export const glassFragment = /* glsl */ `
+uniform sampler2D around;
+uniform float uTurn;
+varying vec3 vN, vP;
+vec3 room(vec3 r) {
+  r = (vec4(r, 0.0) * viewMatrix).xyz;
+  r.xz = mat2(cos(uTurn), -sin(uTurn), sin(uTurn), cos(uTurn)) * r.xz;
+  vec2 at = vec2(atan(r.z, r.x) / 6.2831853 + 0.5, asin(clamp(r.y, -1.0, 1.0)) / 3.1415927 + 0.5);
+  return 1.0 - exp(-textureLod(around, at, 0.0).rgb * 5.0);
+}
+void main() {
+  vec3 n = normalize(vN), v = normalize(vP);
+  float facing = clamp(-dot(n, v), 0.0, 1.0);
+  float mirror = 0.045 + 0.955 * pow(1.0 - facing, 5.0);
+  float rim = smoothstep(0.42, 0.04, facing);
+  vec3 near = room(reflect(v, n));
+  /* the far side of the shell is a hollow mirror: the same room, small and upside down */
+  vec3 far = room(reflect(v, normalize(vec3(-n.xy, n.z))));
+  vec3 colour = near * mirror * 0.9 + far * 0.02 * (1.0 - rim);
+  colour += vec3(1.0) * pow(max(dot(n, normalize(vec3(-0.5, 0.62, 0.6))), 0.0), 90.0) * 0.55;
+  gl_FragColor = vec4(colour, clamp(mirror * 0.75 + rim * 0.3 + 0.03, 0.0, 0.92) * smoothstep(0.0, 0.07, facing));
+  gl_FragColor.rgb *= smoothstep(0.0, 0.07, facing);
+  #include <colorspace_fragment>
+}
+`;
+
 export const haloVertex = /* glsl */ `
 varying vec2 vSpot;
 void main() {

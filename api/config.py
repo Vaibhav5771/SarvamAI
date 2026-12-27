@@ -20,6 +20,9 @@ STT_ENGINE = os.environ.get("STT_ENGINE", "device")
 # 10,000 characters are about 11 minutes and ₹28. What was made before always plays.
 NARRATION_DAILY_CHARS = int(os.environ.get("NARRATION_DAILY_CHARS", "10000"))
 
+# Pages of scanned PDFs that Sarvam may read in a day, for all readers together: about ₹0.44 each.
+SCAN_DAILY_PAGES = int(os.environ.get("SCAN_DAILY_PAGES", "50"))
+
 WEB_ORIGIN = os.environ.get("WEB_ORIGIN", "http://localhost:3000")
 
 # Off in tests (see tests/conftest.py) — seeding hits the real Gutenberg

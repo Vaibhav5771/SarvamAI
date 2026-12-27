@@ -34,7 +34,7 @@ type Props = Omit<InteriorCameraProps, "still"> &
   };
 
 /** The whole library, grounds and hall together. Only the camera's owner changes at the doors. */
-export default function LibraryCanvas({ inside, onDrawn, onLost, target, desk, atDesk, listening, onStood, onWorn, trip, onArrive, onLook, highlighted, door, reading, pointed, book, open, onHover, onSelect, onPoint, onPick }: Props) {
+export default function LibraryCanvas({ inside, onDrawn, onLost, target, desk, atDesk, atFront, brought, listening, onStood, onWorn, trip, onArrive, onLook, highlighted, door, reading, pointed, book, own, open, guide, onHover, onSelect, onPoint, onPick }: Props) {
   const small = Math.min(screen.width, screen.height) < 700;
   const [max, setMax] = useState(() => sharpness(small));
   useEffect(() => {
@@ -45,7 +45,7 @@ export default function LibraryCanvas({ inside, onDrawn, onLost, target, desk, a
   return (
     <Canvas
       frameloop="demand"
-      dpr={[Math.min(desk ? 1.75 : 1, max), max]} // things are close at the listening desk: finer than a plain screen asks for
+      dpr={[Math.min(desk !== null || atFront ? 1.75 : 1, max), max]} // things are close at the desks: finer than a plain screen asks for
       gl={{ antialias: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true, toneMapping: THREE.ACESFilmicToneMapping }}
       camera={{ position: [EYE.x, EYE.y, EYE.z] }}
       onCreated={({ gl, invalidate }) => {
@@ -64,6 +64,8 @@ export default function LibraryCanvas({ inside, onDrawn, onLost, target, desk, a
           highlighted={highlighted}
           desk={desk}
           atDesk={atDesk}
+          atFront={atFront}
+          brought={brought}
           listening={listening}
           onWorn={onWorn}
           chosen={target?.id ?? null}
@@ -71,13 +73,15 @@ export default function LibraryCanvas({ inside, onDrawn, onLost, target, desk, a
           reading={reading}
           pointed={pointed}
           book={book}
+          own={own}
           open={open}
+          guide={guide}
           onHover={onHover}
           onSelect={onSelect}
           onPoint={onPoint}
           onPick={onPick}
         />
-        {inside ? <InteriorCamera still={book !== null} target={target} desk={desk} listening={listening} door={door} trip={trip} onArrive={onArrive} onLook={onLook} onStood={onStood} /> : <EntranceStage />}
+        {inside ? <InteriorCamera still={book !== null || atFront} atFront={atFront} target={target} desk={desk} listening={listening} door={door} trip={trip} onArrive={onArrive} onLook={onLook} onStood={onStood} /> : <EntranceStage />}
         <Drawn onDrawn={onDrawn} />
       </Suspense>
     </Canvas>

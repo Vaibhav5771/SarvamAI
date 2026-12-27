@@ -115,8 +115,9 @@ def generate_answer(
     mode: str = DEFAULT_MODE,
     earlier: tuple[str, str] | None = None,
     whole: bool = False,
+    author: str | None = None,
 ) -> GeneratedAnswer:
-    """`earlier` is the last question and answer, given when this one leans on it."""
+    """`author` is given for a reader's own book only. `earlier` is the last question and answer, given when this one leans on it."""
     before = (
         f"Earlier in this conversation\nReader: {earlier[0]}\nYou: {earlier[1]}\n"
         "Now go further than that: never say the same thing again.\n\n"
@@ -138,7 +139,7 @@ def generate_answer(
                 "content": (
                     f"You answer questions about the book '{book_title}' using only "
                     "the excerpts the user provides. Never use outside knowledge. "
-                    f"{persona_block(book_title)} {MODE_LINES[mode]} "
+                    f"{persona_block(book_title, author)} {MODE_LINES[mode]} "
                     "Put the verbatim sentences "
                     "that support your answer in quotes ONLY (one to three). The "
                     "answer field must never contain quotation marks, and must not "

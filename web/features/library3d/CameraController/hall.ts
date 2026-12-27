@@ -1,13 +1,14 @@
 import { CurvePath, LineCurve, MathUtils, QuadraticBezierCurve, Vector2 } from "three";
 
+import { CABINETS, type Genre } from "../data/cabinets.ts";
 import hall from "../data/interior.json" with { type: "json" };
 
 /** Where a reader may stand or walk in the lobby, as plain geometry.
     x is across the room and y holds the page's z, which runs from the doors (+) to the back wall (-). */
 
-export type Genre = (typeof hall.genres)[number];
+export type { Genre };
 
-const { cabinet, stand, room, desk, tables } = hall;
+const { cabinet, stand, room, desk, tables, guide } = hall;
 /** Eye height over the ground outside; the lobby's floor lies three steps up. */
 export const EYE_HEIGHT = 1.65 + room.floor;
 /** Nearest the eye may come to anything solid. */
@@ -22,7 +23,8 @@ const block = (x: number[], z: number[]): Block => ({ at: new Vector2((x[0] + x[
 const BLOCKS: Block[] = [
   block(desk.x, [room.z[0], desk.z[1]]), // readers don't go behind the desk
   ...tables.map((t) => block(t.x, t.z)),
-  ...hall.genres.map((g) => ({ at: new Vector2(...(g.at as [number, number])), half: new Vector2(g.width / 2, cabinet.depth / 2), turn: MathUtils.degToRad(g.facing) })),
+  block([guide.x - guide.radius, guide.x + guide.radius], [guide.z - guide.radius, guide.z + guide.radius]), // Smriti's stand
+  ...CABINETS.map((g) => ({ at: new Vector2(...(g.at as [number, number])), half: new Vector2(g.width / 2, cabinet.depth / 2), turn: MathUtils.degToRad(g.facing) })),
 ];
 const ORIGIN = new Vector2();
 const inside = (p: Vector2, b: Block) => p.clone().sub(b.at).rotateAround(ORIGIN, b.turn);
