@@ -1,0 +1,79 @@
+# Tests every push and pull request. What reaches master and passes goes live: the API first, then the web app.
+name: Test and deploy
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12" # as on the server
+          cache: pip
+          cache-dependency-path: api/requirements.txt
+      - run: pip install -q -r api/requirements.txt
+      - run: python -m pytest -q -m "not network"
+        working-directory: api
+      - run: python -m pytest -q deploy
+      - run: bash -n deploy/setup.sh && bash -n deploy/update.sh
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx next typegen && npx tsc --noEmit
+      - run: npm run lint
+      - run: node --test $(find features lib -name '*.test.mjs')
+
+  deploy:
+    needs: [api, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: API
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: 34.24.240.249
+          HOST_KEY: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEKBe8rfdvwANJe/gYxoLQ5C7azlQftijnU+C9cwhzIi
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" > ~/.ssh/deploy)
+          echo "$HOST $HOST_KEY" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o ConnectTimeout=20 -o ServerAliveInterval=15 deployer@$HOST "$GITHUB_SHA"
+          curl -fsS --retry 5 --retry-all-errors https://34-24-240-249.sslip.io/health
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Web app
+        working-directory: web
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          npx --yes vercel@69.10.0 deploy --prod --yes
+          curl -fsS -o /dev/null https://smriti-library.vercel.app/sign-in
