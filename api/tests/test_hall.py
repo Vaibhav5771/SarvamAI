@@ -208,6 +208,7 @@ def page(monkeypatch):
     monkeypatch.setattr(hall, "list_books", lambda db, user_id: [])
     monkeypatch.setattr(hall, "places", lambda db, lang: {"lang": lang})
     app.dependency_overrides[hall.get_db] = lambda: None
+    app.dependency_overrides[hall.can_spend] = lambda: None
     return app
 
 

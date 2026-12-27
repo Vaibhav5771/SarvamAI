@@ -5,7 +5,7 @@ from openai import APIStatusError
 from sarvamai.core.api_error import ApiError
 
 from auth import get_current_user_id, readable_book
-from deps import get_db
+from deps import can_spend, get_db
 from talk_service import handle_talk
 from turns_repo import get_turn
 
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/books", tags=["talk"], dependencies=[Depends(readabl
 LONGEST = 2000  # characters: well past a minute of speech
 
 
-@router.post("/{book_id}/talk")
+@router.post("/{book_id}/talk", dependencies=[Depends(can_spend)])
 def talk(
     book_id: int,
     body: dict,

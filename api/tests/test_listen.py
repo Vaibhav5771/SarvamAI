@@ -47,6 +47,7 @@ def ear(monkeypatch):
     monkeypatch.setattr(listen, "_connect", connect)
     monkeypatch.setattr(listen, "_admit", lambda hello: {"title": "B"} if hello.get("token") == "t" else None)
     monkeypatch.setattr(listen, "_log_seconds", logged.append)
+    monkeypatch.setattr(listen, "_can_spend", lambda: True, raising=False)
     monkeypatch.setattr(listen.sarvam, "warm", lambda: None)
     app = FastAPI()
     app.include_router(listen.router)
@@ -87,3 +88,16 @@ def test_a_long_silence_ends_the_call(ear, monkeypatch):
     with ear[0].websocket_connect("/listen", headers=HERE) as ws:
         ws.send_json(HELLO)
         assert ws.receive_json() == {"event": "idle"}
+
+
+def test_a_long_call_is_paid_for_as_it_goes_and_ends_when_the_day_is_spent(ear, monkeypatch):
+    client, logged = ear
+    monkeypatch.setattr(listen, "BILL_S", 0.05, raising=False)
+    monkeypatch.setattr(listen, "TICK_S", 0.01, raising=False)
+    monkeypatch.setattr(listen, "_can_spend", lambda: not logged)
+    with client.websocket_connect("/listen", headers=HERE) as ws:
+        ws.send_json(HELLO)
+        ws.send_bytes(bytes(3200))
+        assert ws.receive_json() == {"event": "partial", "text": "word"}
+        assert ws.receive_json() == {"event": "spent"}
+    assert logged == [3200]  # and not once more at the end

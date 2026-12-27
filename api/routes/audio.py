@@ -14,7 +14,7 @@ from sarvamai.core.api_error import ApiError
 import narration
 import speech
 from auth import get_current_user_id
-from cost import log_usage
+from cost import log_usage, within_budget
 from deps import get_db
 
 router = APIRouter(prefix="/audio", tags=["audio"], dependencies=[Depends(get_current_user_id)])
@@ -29,7 +29,7 @@ def get_audio(hash_: str, db: sqlite3.Connection = Depends(get_db)):
     if Path(clip["path"]).exists():
         return FileResponse(clip["path"], media_type="audio/wav")
     is_book = narration.is_narration(clip)
-    if is_book and narration.allowance_left(db) < len(clip["text"]):
+    if not within_budget(db) or (is_book and narration.allowance_left(db) < len(clip["text"])):
         raise HTTPException(status_code=429, detail="allowance")  # what was made before still plays
     try:
         pieces = speech.stream(clip)

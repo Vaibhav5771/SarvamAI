@@ -6,7 +6,7 @@ from sarvamai.core.api_error import ApiError
 from answer import LANGUAGE_NAMES
 from auth import get_current_user_id
 from books_repo import list_books
-from deps import get_db
+from deps import can_spend, get_db
 from hall_guide import SPOTS, handle_hall_talk, places
 from routes.talk import LONGEST
 
@@ -25,7 +25,7 @@ def hall_places(lang: str = "en-IN", db: sqlite3.Connection = Depends(get_db)):
     return places(db, _language(lang))
 
 
-@router.post("/talk")
+@router.post("/talk", dependencies=[Depends(can_spend)])
 def hall_talk(body: dict, user_id: str = Depends(get_current_user_id), db: sqlite3.Connection = Depends(get_db)):
     """{text, lang, at, earlier?: [question, answer]} -> whatever the remark called for.
     Nothing is stored, so the page itself brings the last exchange along."""

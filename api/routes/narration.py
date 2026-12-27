@@ -9,6 +9,7 @@ import narration
 from answer import AnswerParseError
 from ask_service import _log_chat_usage
 from auth import readable_book
+from cost import within_budget
 from deps import get_db
 
 router = APIRouter(prefix="/books", tags=["narration"], dependencies=[Depends(readable_book)])
@@ -31,6 +32,8 @@ def narrated_page(book_id: int, page_no: int, lang: str = "en-IN", book: dict = 
 
     text = narration.words(db, book_id, found, lang)
     if text is None:
+        if not within_budget(db):
+            raise HTTPException(status_code=429, detail="allowance")
         try:
             made = narration.translate(book["title"], narration.original(db, book_id, found), lang)
         except AnswerParseError as exc:

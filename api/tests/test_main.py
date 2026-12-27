@@ -8,6 +8,7 @@ from books_repo import insert_book
 from cost import log_usage
 from db import get_connection
 from main import app
+from seed import import_gutenberg_book
 
 # Contract-shape tests exercise route *behavior*, not Clerk verification
 # itself (that's test_auth.py) — so they run as a fixed authenticated user.
@@ -87,12 +88,17 @@ def test_stub_routes_match_contract_shape():
         assert client.get(f"/books/{book_id}/due").json()
 
 
+def test_no_reader_can_put_a_book_in_everybodys_library():
+    with TestClient(app) as client:
+        assert client.post("/books/import", json={"gutenberg_id": 2680}).status_code in (404, 405)
+
+
 @pytest.mark.network
 def test_real_gutenberg_import_round_trip():
     with TestClient(app) as client:
-        resp = client.post("/books/import", json={"gutenberg_id": 2680})
-        assert resp.status_code == 200
-        book_id = resp.json()["book_id"]
+        conn = get_connection(os.environ["DATABASE_PATH"])
+        book_id = import_gutenberg_book(conn, 2680, "Meditations")
+        conn.close()
 
         status = client.get(f"/books/{book_id}/status").json()
         assert status["state"] == "ready"

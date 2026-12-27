@@ -32,6 +32,7 @@ const PROBLEMS: Record<string, string> = {
   too_long: "That book has more than 600 pages.",
   long_scan: "That PDF is a scan. I can read scans of up to 50 pages.",
   scans_spent: "I’ve read all the scanned pages I can for today. PDFs with real text still work.",
+  day_spent: "I’ve done all I can for today. Please bring it again tomorrow.",
   sarvam: "Sarvam couldn’t read that scan just now. Try again in a moment.",
   shelf_full: "You have 20 books here already. Remove one first.",
   interrupted: "I was interrupted while reading. Please bring it again.",

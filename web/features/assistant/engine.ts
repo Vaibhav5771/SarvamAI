@@ -34,7 +34,7 @@ export type Turn = Answer | Verdict | Line | Guidance | { kind: "repeat" } | { k
 
 export type Clip = { url: string | null; text: string; lang: string };
 
-export type Note = "no-mic" | "mic-blocked" | "lost" | "silence" | "no-credit" | "no-answer" | "device-voice";
+export type Note = "no-mic" | "mic-blocked" | "lost" | "silence" | "no-credit" | "day-spent" | "no-answer" | "device-voice";
 
 type Outside = {
   fetch: (path: string, init?: RequestInit) => Promise<Response>;
@@ -44,6 +44,14 @@ type Outside = {
   onTurn: (turn: Turn) => void;
   onNote: (note: Note) => void;
 };
+
+class Refused extends Error {
+  readonly note: Note;
+  constructor(note: Note) {
+    super(note);
+    this.note = note;
+  }
+}
 
 /** One reader's call about one book, or about the whole hall: the microphone, the line to the server and the voice,
     moved by callMachine. Not React: the page only draws what it is told. */
@@ -112,7 +120,7 @@ export class CallEngine {
       if (event === "idle") {
         onNote("silence");
         this.end();
-      } else if (event === "error") this.fail("lost");
+      } else if (event === "error" || event === "spent") this.fail(event === "spent" ? "day-spent" : "lost");
       else this.dispatch({ type: event, text: text ?? "" } as CallEvent);
     };
   }
@@ -203,11 +211,14 @@ export class CallEngine {
         body: JSON.stringify({ ...about(), text, ...(this.bookId === null ? { earlier: this.earlier } : { turn_id: this.lastTurn }) }),
         signal: asking.signal,
       });
-      if (!res.ok) throw new Error(res.status === 402 ? "no-credit" : "no-answer");
+      if (!res.ok) {
+        const why = res.status === 402 && ((await res.json().catch(() => null)) as { detail?: string } | null);
+        throw new Refused(!why ? "no-answer" : why.detail === "day_spent" ? "day-spent" : "no-credit");
+      }
       turn = (await res.json()) as Turn;
     } catch (e) {
       if (asking.signal.aborted) return;
-      onNote(e instanceof Error && e.message === "no-credit" ? "no-credit" : "no-answer");
+      onNote(e instanceof Refused ? e.note : "no-answer");
       return this.dispatch({ type: "failed" });
     }
     if (asking.signal.aborted) return;

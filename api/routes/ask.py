@@ -4,13 +4,13 @@ from fastapi import APIRouter, Depends
 
 from ask_service import handle_ask
 from auth import get_current_user_id, readable_book
-from deps import get_db
+from deps import can_spend, get_db
 from voice_input import read_input
 
 router = APIRouter(prefix="/books", tags=["ask"], dependencies=[Depends(readable_book)])
 
 
-@router.post("/{book_id}/ask")
+@router.post("/{book_id}/ask", dependencies=[Depends(can_spend)])
 def ask(
     book_id: int,
     body: dict,

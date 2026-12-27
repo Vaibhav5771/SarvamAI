@@ -7,6 +7,8 @@ an estimate, reconciled against the dashboard's real billing, not a quote).
 import sqlite3
 from datetime import datetime, timezone
 
+import config
+
 # Rupees per unit.
 PRICE_INR_PER_UNIT: dict[tuple[str, str], float] = {
     ("sarvam-105b-conversations", "input_tokens"): 10 / 1_000_000,
@@ -54,3 +56,10 @@ def log_usage(
         "turn_id": turn_id,
         "ts": ts,
     }
+
+
+def within_budget(conn: sqlite3.Connection) -> bool:
+    """May Sarvam still be asked today? Requests already under way can carry it a little over the limit."""
+    today = datetime.now(timezone.utc).date().isoformat()
+    spent = conn.execute("SELECT COALESCE(SUM(est_paise), 0) FROM usage_log WHERE ts >= ?", (today,)).fetchone()[0]
+    return spent < config.DAILY_SPEND_INR * 100

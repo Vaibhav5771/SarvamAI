@@ -23,6 +23,11 @@ class Refused extends Error {
   }
 }
 
+async function refusal(res: Response): Promise<Refused> {
+  const why = (await res.json().catch(() => null)) as { detail?: string } | null;
+  return new Refused(why?.detail === "allowance" ? "allowance" : res.status === 402 ? "credit" : res.status === 503 ? "off" : "lost");
+}
+
 /** Reads one page out at a time and never goes on to the next by itself: every new page costs money, so the listener
     is asked. A clip is fetched, and so made, shortly before it is needed. Not React: the page only draws what it is told. */
 export class Narrator {
@@ -80,7 +85,7 @@ export class Narrator {
     this.tell({ status: "loading", at: 0, trouble: null });
     try {
       const res = await this.fetch(`/books/${book}/narration/${page}?lang=${lang}`);
-      if (!res.ok) throw new Refused(res.status === 402 ? "credit" : res.status === 503 ? "off" : "lost");
+      if (!res.ok) throw await refusal(res);
       const got = (await res.json()) as Page;
       if (visit !== this.visit) return;
       this.asked.page = got.page_no;
@@ -104,10 +109,7 @@ export class Narrator {
     if (!sound) {
       sound = (async () => {
         const res = await this.fetch(clip.audio_url);
-        if (!res.ok) {
-          const why = (await res.json().catch(() => null)) as { detail?: string } | null;
-          throw new Refused(why?.detail === "allowance" ? "allowance" : res.status === 402 ? "credit" : "lost");
-        }
+        if (!res.ok) throw await refusal(res);
         const whole = wholeWav(new Uint8Array(await res.arrayBuffer()));
         if (!whole) throw new Refused("lost");
         clip.seconds = whole.seconds;

@@ -7,7 +7,7 @@ from answer import AnswerParseError
 from ask_service import _log_chat_usage
 from auth import get_current_user_id
 from book_note import generate_book_note
-from deps import get_db
+from deps import can_spend, get_db
 
 router = APIRouter(prefix="/notes", tags=["notes"], dependencies=[Depends(get_current_user_id)])
 log = logging.getLogger(__name__)
@@ -15,7 +15,7 @@ log = logging.getLogger(__name__)
 LONGEST = {"title": 200, "author": 200, "genre": 40}
 
 
-@router.post("")
+@router.post("", dependencies=[Depends(can_spend)])
 def write_note(body: dict, db: sqlite3.Connection = Depends(get_db)):
     """{title, author, genre} -> {summary, published}, each null when the model
     doesn't know. Written on the spot and never stored."""

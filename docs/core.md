@@ -119,7 +119,7 @@ Gandhi") score under 0.3 for whole-book, so they are still refused before the LL
 ## Architecture
 
 ```
-Next.js (Vercel)                     FastAPI (Render/Railway, persistent disk)
+Next.js (Vercel)                     FastAPI (Google Cloud VM, see deploy/)
 ┌──────────────────────────┐         ┌───────────────────────────────────┐
 │ Clerk wall               │         │ auth: verify Clerk JWT (JWKS)     │
 │ ┌────┬──────────┬──────┐ │  HTTPS  │ ingest: gutenberg | doc-ai parse  │
@@ -136,7 +136,7 @@ Next.js (Vercel)                     FastAPI (Render/Railway, persistent disk)
                                      └───────────────────────────────────┘
 ```
 
-Vercel → Render is **cross-origin**, so the Clerk `__session` cookie never arrives.
+Vercel → the API is **cross-origin**, so the Clerk `__session` cookie never arrives.
 `getToken()` plus an `Authorization: Bearer` header on every call, and FastAPI CORS
 must allow that header. One fetch wrapper in `lib/api.ts`; nothing else talks to the
 API directly.
@@ -279,7 +279,6 @@ implemented. Every route except `/health` requires a verified Clerk user.
 ```
 GET  /health                                   → {ok}            (public)
 
-POST /books/import      {gutenberg_id}         → {book_id}
 GET  /books                                    → the library's own, and those this reader brought and saved
 POST /books/upload      multipart file         → 202 {book_id, n_pages}   ≤40 MB, ≤600 pages, a scan ≤50
 GET  /books/draft                              → the status of the book left on the front desk, or null

@@ -21,7 +21,7 @@ import config
 import sarvam
 from auth import user_id_of
 from books_repo import get_book, may_read
-from cost import log_usage
+from cost import log_usage, within_budget
 from db import get_connection
 from hall_guide import BOOKS
 from personas import persona_for
@@ -35,6 +35,8 @@ LONGEST_CHUNK = 16_000  # half a second: Saaras refuses more in one piece
 HELLO_S = 10
 PING_S = 20  # Saaras hangs up after 60 s without sound, and a muted reader sends none
 SILENCE_S = 90  # an open microphone costs money
+BILL_S = 60  # so that a long call can't outrun the limit of the day
+TICK_S = 1
 END_OF_TURN_MS = 700
 
 EVENTS = {
@@ -75,6 +77,14 @@ def _log_seconds(sent: int) -> None:
         db.close()
 
 
+def _can_spend() -> bool:
+    db = get_connection(config.DATABASE_PATH)
+    try:
+        return within_budget(db)
+    finally:
+        db.close()
+
+
 def _connect(names: list[str], lang: str):
     return AsyncSarvamAI(api_subscription_key=config.SARVAM_API_KEY).speech_to_text_realtime_streaming.connect(
         language_code=lang,
@@ -104,10 +114,21 @@ async def listen(ws: WebSocket):
         await ws.close(code=1008)
         return
 
+    if not await run_in_threadpool(_can_spend):
+        await ws.send_json({"event": "spent"})
+        await ws.close()
+        return
+
     warming = asyncio.create_task(run_in_threadpool(sarvam.warm))
-    sent = 0
+    sent = billed = 0
     clock = asyncio.get_running_loop().time
     last_heard = clock()
+
+    async def bill() -> None:
+        nonlocal billed
+        due, billed = sent - billed, sent
+        if due:
+            await run_in_threadpool(_log_seconds, due)
 
     async def from_browser(saaras) -> None:
         nonlocal sent
@@ -142,12 +163,18 @@ async def listen(ws: WebSocket):
         await ws.send_json({"event": "error"})
 
     async def watch(saaras) -> None:
-        pinged = clock()
+        pinged = counted = clock()
         while clock() - last_heard < SILENCE_S:
-            await asyncio.sleep(min(1, SILENCE_S))
+            await asyncio.sleep(min(TICK_S, SILENCE_S))
             if clock() - pinged >= PING_S:
                 pinged = clock()
                 await saaras.send_realtime_ping(RealtimePing())
+            if clock() - counted >= BILL_S:
+                counted = clock()
+                await bill()
+                if not await run_in_threadpool(_can_spend):
+                    await ws.send_json({"event": "spent"})
+                    return
         await ws.send_json({"event": "idle"})
 
     try:
@@ -171,9 +198,9 @@ async def listen(ws: WebSocket):
         except Exception:  # noqa: BLE001 - they are gone too
             pass
     finally:
+        if sent > billed:
+            _log_seconds(sent - billed)  # not awaited: a call cut off here would never be counted
         await warming
-        if sent:
-            await run_in_threadpool(_log_seconds, sent)
         try:
             await ws.close()
         except (RuntimeError, WebSocketDisconnect):  # already closed from the other side

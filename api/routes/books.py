@@ -6,11 +6,10 @@ import uploads
 from auth import get_current_user_id, readable_book
 from book_form import GENRES
 from books_repo import get_pages, known_as, list_books
-from deps import get_db
+from deps import can_spend, get_db
 from ingest.pdf import Unreadable, open_pdf
 from narration import begins
 from progress_repo import get_progress, list_progress, save_progress
-from seed import import_gutenberg_book
 
 router = APIRouter(prefix="/books", tags=["books"], dependencies=[Depends(get_current_user_id)])
 
@@ -66,15 +65,6 @@ def write_progress(
     return save_progress(db, user_id=user_id, book_id=book_id, page=page)
 
 
-@router.post("/import")
-def import_book(body: dict, db: sqlite3.Connection = Depends(get_db)):
-    """{gutenberg_id} -> {book_id}. Synchronous: Gutenberg plain-text fetches
-    are fast enough that a job/polling pattern (like P10's Doc AI) is overkill."""
-    gutenberg_id = body["gutenberg_id"]
-    book_id = import_gutenberg_book(db, gutenberg_id, title=f"Gutenberg #{gutenberg_id}")
-    return {"book_id": book_id}
-
-
 MOST_BYTES = 40 * 1024 * 1024
 LONGEST = {"title": 200, "author": 200, "about": 400}
 
@@ -84,7 +74,7 @@ def _refuse(why: str, status: int = 422) -> HTTPException:
     return HTTPException(status_code=status, detail=why)
 
 
-@router.post("/upload", status_code=202)
+@router.post("/upload", status_code=202, dependencies=[Depends(can_spend)])
 def upload_book(
     file: UploadFile,
     later: BackgroundTasks,

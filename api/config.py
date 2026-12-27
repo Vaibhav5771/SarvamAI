@@ -23,6 +23,10 @@ NARRATION_DAILY_CHARS = int(os.environ.get("NARRATION_DAILY_CHARS", "10000"))
 # Pages of scanned PDFs that Sarvam may read in a day, for all readers together: about ₹0.44 each.
 SCAN_DAILY_PAGES = int(os.environ.get("SCAN_DAILY_PAGES", "50"))
 
+# What Sarvam may cost in a day, in rupees, for all readers together and everything together: by our own
+# ledger (cost.py), so an estimate. After that, reading goes on and what was made before still plays.
+DAILY_SPEND_INR = float(os.environ.get("DAILY_SPEND_INR", "50"))
+
 WEB_ORIGIN = os.environ.get("WEB_ORIGIN", "http://localhost:3000")
 
 # Off in tests (see tests/conftest.py) — seeding hits the real Gutenberg
