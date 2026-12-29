@@ -122,6 +122,19 @@ test("only the clip that is needed is asked for, and the next one shortly before
   assert.deepEqual([t.now().status, t.now().at, t.sounds().length], ["playing", 20, 2]);
 });
 
+test("a clip that is refused ahead of time is asked for once more, when its turn comes", async () => {
+  const t = setUp({ refuse: { "/audio/b": [429, "allowance"] } });
+  await t.narrator.open(1, 5, "en-IN");
+  for (const at of [9, 10, 11, 12]) {
+    t.hear(at);
+    await t.settle();
+  }
+  assert.deepEqual([t.sounds(), t.now().status], [["/audio/a", "/audio/b"], "playing"]);
+  t.audio().onended();
+  await t.settle();
+  assert.deepEqual([t.sounds().length, t.now().status, t.now().trouble], [3, "trouble", "allowance"]);
+});
+
 test("at the end of a page it stops, and asks for nothing of the next", async () => {
   const t = setUp({ page: { clips: [{ audio_url: "/audio/a", chars: 9, saved: true }] } });
   await t.narrator.open(1, 5, "en-IN");

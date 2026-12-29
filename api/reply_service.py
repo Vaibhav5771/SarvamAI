@@ -1,5 +1,5 @@
-"""One reply turn: score the reply to a turn-back, explain it, and remember
-the idea only when we are confident it was understood."""
+"""One reply turn: score the reply to a turn-back, explain it, and remember it, in
+the reader's own words, only when we are confident the idea was understood."""
 
 import sqlite3
 
@@ -27,7 +27,7 @@ def handle_reply(
     if level == "understood":
         memory_delta = remember(
             conn, user_id=turn["user_id"], book_id=turn["book_id"],
-            fact=turn["answer"], confidence=probability, page_no=turn["page_no"],
+            fact=reply, confidence=probability, page_no=turn["page_no"], instead_of=turn["reply"],
         )
 
     verdict, usage = generate_verdict(

@@ -32,6 +32,20 @@ def test_only_confident_replies_are_remembered(tmp_path, monkeypatch, probabilit
     assert len(list_memory(conn, user_id="u1", book_id=book_id)) == remembered
 
 
+def test_what_is_remembered_is_what_the_reader_said_last(tmp_path, monkeypatch):
+    conn = init_db(tmp_path / "app.db")
+    book_id, turn_id = _turn(conn)
+    monkeypatch.setattr(reply_service, "score_reply", lambda **kwargs: (0.9, 2.0, 9))
+    monkeypatch.setattr(reply_service, "generate_verdict", lambda **kwargs: ("ok", ChatUsage(9, 0, 2)))
+
+    for said in ("I will wait before I answer.", "I will first look at my own mistakes."):
+        turn = get_turn(conn, turn_id, user_id="u1", book_id=book_id)
+        saved = reply_service.handle_reply(conn, turn=turn, reply=said, lang="en-IN")["memory_delta"]
+        assert saved["fact"] == said
+
+    assert [m["fact"] for m in list_memory(conn, user_id="u1", book_id=book_id)] == ["I will first look at my own mistakes."]
+
+
 def test_another_user_cannot_read_the_turn(tmp_path):
     conn = init_db(tmp_path / "app.db")
     book_id, turn_id = _turn(conn)

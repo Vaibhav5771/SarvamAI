@@ -15,24 +15,43 @@ import { SignInFlow, type Taking } from "./SignInFlow";
 
 const GUEST = "guest";
 const OTHER = "other";
+const GUEST_HASH = "#guest";
 
-function RackRow({ face, line, onPick, children }: { face: CardFace; line: string; onPick: () => void; children?: ReactNode }) {
+function RackRow({ face, line, onPick, href, children }: { face: CardFace; line: string; onPick: () => void; /** where a click leads before the page's code is here */ href?: string; children?: ReactNode }) {
+  const inside = (
+    <>
+      <span aria-hidden className="rack-photo">
+        {face.photo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- Clerk-hosted avatar, tiny
+          <img src={face.photo} alt="" className="size-full object-cover" />
+        ) : (
+          initials(face.name ?? "")
+        )}
+      </span>
+      <span className="min-w-0 text-left">
+        <span className="block truncate font-medium">{face.name}</span>
+        <span className="block truncate text-[0.78rem] text-muted-foreground">{line}</span>
+      </span>
+    </>
+  );
   return (
     <li className="rack-row">
-      <button type="button" onClick={onPick} className="rack-pick">
-        <span aria-hidden className="rack-photo">
-          {face.photo ? (
-            // eslint-disable-next-line @next/next/no-img-element -- Clerk-hosted avatar, tiny
-            <img src={face.photo} alt="" className="size-full object-cover" />
-          ) : (
-            initials(face.name ?? "")
-          )}
-        </span>
-        <span className="min-w-0 text-left">
-          <span className="block truncate font-medium">{face.name}</span>
-          <span className="block truncate text-[0.78rem] text-muted-foreground">{line}</span>
-        </span>
-      </button>
+      {href ? (
+        <a
+          href={href}
+          onClick={(e) => {
+            e.preventDefault();
+            onPick();
+          }}
+          className="rack-pick"
+        >
+          {inside}
+        </a>
+      ) : (
+        <button type="button" onClick={onPick} className="rack-pick">
+          {inside}
+        </button>
+      )}
       {children}
     </li>
   );
@@ -46,18 +65,23 @@ export function LogIn() {
   const [email, setEmail] = useState("");
   const taking = useRef<Taking>(null);
 
-  // Next keeps this page, hidden: come back to the whole rack.
-  useLayoutEffect(
-    () => () => {
+  useLayoutEffect(() => {
+    // They chose the guest card before this page could hear them, so the address says it.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the server can't know the hash
+    if (hasGuestCard && location.hash === GUEST_HASH) setPicked(GUEST);
+    // Next keeps this page, hidden: come back to the whole rack.
+    return () => {
       setPicked(null);
       setEmail("");
-    },
-    [],
-  );
+    };
+  }, []);
 
   const card = cards.find((c) => c.id === picked);
-  const rack = () => setPicked(null);
-  const guestRow = hasGuestCard && <RackRow face={GUEST_FACE} line="For judges and visitors" onPick={() => setPicked(GUEST)} />;
+  const rack = () => {
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    setPicked(null);
+  };
+  const guestRow = hasGuestCard && <RackRow face={GUEST_FACE} line="For judges and visitors" onPick={() => setPicked(GUEST)} href={GUEST_HASH} />;
 
   let view: ReactNode;
   let face: CardFace | null;

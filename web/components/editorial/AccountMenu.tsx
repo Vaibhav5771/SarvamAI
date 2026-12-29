@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { LibraryCard } from "@/components/auth/card/LibraryCard";
 import { cardOf } from "@/components/auth/card/savedCards";
 import { Spinner } from "@/components/auth/fields";
+import { faceOf } from "@/components/auth/guest";
 import { cn } from "@/lib/utils";
 
 import { accountMenuAppearance } from "./clerkAppearance";
@@ -39,7 +40,7 @@ export function AccountMenu() {
   const clerk = useClerk();
   const [signingOut, setSigningOut] = useState(false);
 
-  const card = user ? cardOf(user) : null;
+  const card = user ? faceOf(cardOf(user)) : null;
   // Clerk's photo is the Google account's, or one the reader uploaded.
   const drawn = useDrawnPhoto(card && !card.photo ? card.number : undefined);
   if (!card) return null;

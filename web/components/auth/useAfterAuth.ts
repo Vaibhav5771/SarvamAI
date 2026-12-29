@@ -7,7 +7,7 @@ import { entrance } from "@/features/library3d/AnimationController/entrance";
 
 import { presentCard } from "./card/present";
 import { cardOf, keepCard, type CardHolder } from "./card/savedCards";
-import { DEMO_EMAIL } from "./guest";
+import { DEMO_EMAIL, faceOf } from "./guest";
 
 /** The reading hall, where the walk through the door ends, and where a reader who can't have the walk starts. */
 export const AFTER_AUTH_PATH = "/library";
@@ -37,7 +37,7 @@ export function useAfterAuth() {
   return async ({ session, decorateUrl }: AfterAuth) => {
     router.prefetch(AFTER_AUTH_PATH);
     const card = session.user && cardOf(session.user);
-    if (card) await presentCard(card);
+    if (card) await presentCard(faceOf(card));
     const outcome = await entrance.play(() => isLive(session));
     // Kept only now: a new card on the rack changes the login page, and would take away the one being handed over.
     // The guest card always hangs on the rack; it isn't anyone's own.

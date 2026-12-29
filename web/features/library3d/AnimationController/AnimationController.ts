@@ -30,6 +30,7 @@ export class AnimationController implements Stage {
   private timeline: gsap.core.Timeline | null = null;
   private panel: HTMLElement | null = null;
   private finish: ((o: Outcome) => void) | null = null;
+  private arrived = false;
   private onPhase: (p: Phase) => void = () => {};
 
   constructor(private parts: Parts) {}
@@ -37,6 +38,7 @@ export class AnimationController implements Stage {
   play(stillSignedIn: StillSignedIn, onPhase: (p: Phase) => void): Promise<Outcome> {
     if (this.finish) return Promise.resolve("unavailable");
     this.onPhase = onPhase;
+    this.arrived = false;
     const result = new Promise<Outcome>((resolve) => {
       this.finish = resolve;
     });
@@ -102,6 +104,8 @@ export class AnimationController implements Stage {
   }
 
   private arrive() {
+    if (this.panel) gsap.set(this.panel, { autoAlpha: 0 }); // also after a skipped walk
+    this.arrived = true;
     this.onPhase("arrived");
     this.end("arrived");
   }
@@ -119,7 +123,9 @@ export class AnimationController implements Stage {
     this.timeline = null;
     camera.release();
     doors.left.rotation.y = doors.right.rotation.y = 0;
-    if (this.panel) gsap.set(this.panel, { clearProps: "all" });
+    // After the walk the login page is still there for a moment, and its card would flash up over the hall.
+    // CardPanel brings it back when that page is shown again.
+    if (this.panel && !this.arrived) gsap.set(this.panel, { clearProps: "all" });
     if (veil) gsap.to(veil, { autoAlpha: 0, duration: 0.5, clearProps: "all", overwrite: true });
     this.end("unavailable"); // whoever is waiting goes on without the walk
   }

@@ -445,7 +445,7 @@ second TTS call; and a forced 402 still speaks.
 **P7 (Dec 28) — turn-back and scoring.** The differentiating phase. Protect it. One
 batched Prism request (`understood` noul + `depth` score). Threshold on probability,
 never `confidence`. **Calibrate Indic thresholds today.** `verdict_text` from a short
-chat call, capped ~80 chars. Memory rows from confident turns only.
+chat call, capped ~80 chars. Memory rows from confident turns only, in the reader's own words (29 Dec).
 *Done when:* a spoken conversation grows the memory list, and a deliberately wrong
 answer is not recorded as understood.
 

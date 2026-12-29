@@ -12,16 +12,18 @@ def remember(
     fact: str,
     confidence: float,
     page_no: int | None,
+    instead_of: str | None = None,
 ) -> dict:
+    """`instead_of` is what they said before to the same question: it is replaced, not kept beside this."""
     now = datetime.now(timezone.utc).isoformat()
     row = conn.execute(
-        "SELECT id FROM memory WHERE user_id = ? AND book_id = ? AND fact = ?",
-        (user_id, book_id, fact),
+        "SELECT id FROM memory WHERE user_id = ? AND book_id = ? AND fact IN (?, ?) ORDER BY id DESC",
+        (user_id, book_id, fact, instead_of),
     ).fetchone()
     if row:
         conn.execute(
-            "UPDATE memory SET confidence = ?, last_asked_at = ? WHERE id = ?",
-            (confidence, now, row["id"]),
+            "UPDATE memory SET fact = ?, confidence = ?, page_no = ?, last_asked_at = ? WHERE id = ?",
+            (fact, confidence, page_no, now, row["id"]),
         )
     else:
         conn.execute(

@@ -45,6 +45,7 @@ export class Narrator {
   private visit = 0; // counts what was asked for, so what comes late can't play
   private asked: { book: number; page: number; lang: string; /** of a recording */ parts?: () => Promise<Part[]> } | null = null;
   private after: string | null = null; // the address of the next part, until it is on its way
+  private refused: Clip | null = null; // not to be had ahead of time: it is asked for once more when its turn comes
   private early: HTMLAudioElement | null = null; // it goes into the browser's cache through this one, and is never heard from it
   private rate = 1;
   private volume = 1;
@@ -209,7 +210,7 @@ export class Narrator {
       this.after = null;
     }
     const next = page.clips[this.clip + 1];
-    if (next && isTime(times[this.clip] - audio.currentTime, this.rate)) void this.sound(next).catch(() => {}); // if it fails, it fails when its turn comes
+    if (next && next !== this.refused && isTime(times[this.clip] - audio.currentTime, this.rate)) void this.sound(next).catch(() => (this.refused = next));
   }
 
   private over() {
@@ -280,6 +281,7 @@ export class Narrator {
   /** Sound is large, and the server keeps it: only this page's stays in memory. */
   private forget() {
     this.after = null;
+    this.refused = null;
     this.early?.removeAttribute("src");
     this.early = null;
     this.sounds.clear();

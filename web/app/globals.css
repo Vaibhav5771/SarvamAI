@@ -177,6 +177,9 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.75 0.010 80);
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: oklch(1 0 0 / 28%) transparent;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -436,6 +439,7 @@
     --destructive: oklch(0.49 0.19 27);
     --radius: 0rem;
     color-scheme: light;
+    scrollbar-color: oklch(0.25 0.015 60 / 40%) transparent;
   }
   .card-menu { --popover-foreground: var(--paper-foreground); background: var(--card); }
   .card-ledger {
