@@ -104,6 +104,11 @@ Every push runs them, and what passes on `master` goes live. See [deploy/README.
 - [docs/core.md](docs/core.md): the decisions, the costs and why
 - [web/features/library3d/README.md](web/features/library3d/README.md): how the 3D library works
 
+## Team
+
+- Vaibhav Pardeshi, [@Vaibhav5771](https://github.com/Vaibhav5771)
+- Divya Pardeshi, [@divyapradeshi-dotcom](https://github.com/divyapradeshi-dotcom)
+
 ## Credits
 
 Books from [Project Gutenberg](https://www.gutenberg.org), recordings by [LibriVox](https://librivox.org) volunteers. Portraits from Wikimedia Commons
