@@ -6,7 +6,7 @@ import { MathUtils, Vector2 } from "three";
 import { CABINETS } from "../data/cabinets.ts";
 import hall from "../data/interior.json" with { type: "json" };
 import { doorsOf } from "../scenes/InteriorScene/doors.ts";
-import { CLEARANCE, clearanceAt, doorSpot, entranceSpot, headingTo, lens, openingOf, shortWay, viewingSpot, walkBetween } from "./hall.ts";
+import { CLEARANCE, clearanceAt, doorSpot, entranceSpot, headingTo, lens, openingOf, shortWay, solarSpot, viewingSpot, walkBetween } from "./hall.ts";
 
 const SCREENS = [0.46, 0.75, 1, 1.33, 1.78, 2.4];
 
@@ -32,6 +32,13 @@ test("a walk interrupted anywhere can still reach any cabinet", () => {
     for (const to of spots)
       for (const here of walkBetween(from, to).getPoints(6))
         for (const next of spots) for (const p of walkBetween(here, next).getPoints(12)) assert.ok(clearanceAt(p) >= CLEARANCE - 1e-3, `${p.x},${p.y}`);
+});
+
+test("the solar system is reached from everywhere, and nobody walks through its table", () => {
+  const { spot } = solarSpot();
+  assert.ok(clearanceAt(spot) >= CLEARANCE);
+  for (const from of [entranceSpot(), ...CABINETS.map((g) => viewingSpot(g, 1.78))])
+    for (const path of [walkBetween(from, spot), walkBetween(spot, from)]) for (const p of path.getPoints(60)) assert.ok(clearanceAt(p) >= CLEARANCE - 1e-3, `${p.x},${p.y}`);
 });
 
 test("a cabinet is seen whole on a wide screen", () => {

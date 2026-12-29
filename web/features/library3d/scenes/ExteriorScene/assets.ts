@@ -23,6 +23,8 @@ const FILES = {
   sky: `${BASE}/sky.webp`,
   skyAll: `${BASE}/sky-all.webp`,
 };
+/** All that is downloaded for the grounds. */
+export const EXTERIOR_URLS = [MODEL_URL, ...CUT_URLS, ...Object.values(FILES)];
 export type ExteriorTextures = Record<keyof typeof FILES, THREE.Texture>;
 
 function prepare(t: ExteriorTextures) {

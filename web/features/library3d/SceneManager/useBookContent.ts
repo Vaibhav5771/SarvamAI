@@ -12,7 +12,7 @@ import { pageWidth } from "../scenes/InteriorScene/pull";
 import { type BookRecord, frontPages, markOf, openingOf, pageSize, type Printed, linesOf, textPages, TYPE, withMarks } from "../scenes/OpenBookScene/bookPages";
 import type { Marks } from "./BookActions";
 
-type Stored = { book_id: number; own?: boolean; title: string; source: string; n_pages: number; progress?: { last_page: number; max_page: number } | null };
+type Stored = { book_id: number; own?: boolean; /** false: kept on their shelf only */ audiobook?: boolean; title: string; source: string; /** only of the library's own beyond the first four; the others are in bookMeta */ author?: string | null; edition?: string | null; /** the stored page the book itself begins on */ begins?: number; n_pages: number; progress?: { last_page: number; max_page: number } | null };
 type Text = { page_no: number; text: string };
 /** A sentence an answer rests on: exact offsets into a stored page. */
 export type Quote = { page_no: number; start: number; end: number; active: boolean };
@@ -125,7 +125,7 @@ export function useBookContent(genre: Genre, book: Book, turned: number, reading
     }
     const meta = stored ? metaFor(stored.title) : undefined;
     const base = {
-      title: book.title, author: meta?.author ?? book.author, genre: genre.label,
+      title: book.title, author: stored?.author ?? meta?.author ?? book.author, genre: genre.label,
       published: note?.published ?? undefined, summary: note?.summary ?? undefined,
       missing: note === undefined ? "A few words about this book are being written…" : undefined,
     };
@@ -134,7 +134,7 @@ export function useBookContent(genre: Genre, book: Book, turned: number, reading
     const opening = note === undefined ? undefined : openingOf(text); // the page changes once, not twice
     return {
       ...base,
-      edition: meta?.edition,
+      edition: stored.edition ?? meta?.edition,
       status: statusOf(stored),
       pages: stored.n_pages,
       source: "Project Gutenberg",
@@ -146,7 +146,7 @@ export function useBookContent(genre: Genre, book: Book, turned: number, reading
   // Setting a whole book takes a moment, so it isn't done again when only the notes in front change.
   const body = useMemo((): Printed[] => {
     if (!press || !stored) return [];
-    const running = { title: book.title, author: (book.own ? undefined : metaFor(book.title)?.author) ?? book.author, genre: genre.label };
+    const running = { title: book.title, author: (book.own ? undefined : (stored.author ?? metaFor(book.title)?.author)) ?? book.author, genre: genre.label };
     return textPages(running, text, text.length < stored.n_pages, press.width, press.measure);
   }, [press, stored, text, book, genre]);
   const pages = useMemo((): Printed[] => {

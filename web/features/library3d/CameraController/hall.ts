@@ -8,7 +8,7 @@ import hall from "../data/interior.json" with { type: "json" };
 
 export type { Genre };
 
-const { cabinet, stand, room, desk, tables, guide } = hall;
+const { cabinet, stand, room, desk, tables, guide, solar } = hall;
 /** Eye height over the ground outside; the lobby's floor lies three steps up. */
 export const EYE_HEIGHT = 1.65 + room.floor;
 /** Nearest the eye may come to anything solid. */
@@ -24,6 +24,7 @@ const BLOCKS: Block[] = [
   block(desk.x, [room.z[0], desk.z[1]]), // readers don't go behind the desk
   ...tables.map((t) => block(t.x, t.z)),
   block([guide.x - guide.radius, guide.x + guide.radius], [guide.z - guide.radius, guide.z + guide.radius]), // Smriti's stand
+  block([solar.x - solar.radius, solar.x + solar.radius], [solar.z - solar.radius, solar.z + solar.radius]),
   ...CABINETS.map((g) => ({ at: new Vector2(...(g.at as [number, number])), half: new Vector2(g.width / 2, cabinet.depth / 2), turn: MathUtils.degToRad(g.facing) })),
 ];
 const ORIGIN = new Vector2();
@@ -106,6 +107,9 @@ export function tiltAt(genre: Genre, spot: Vector2, aspect: number) {
 }
 /** And before an open door: a little down, to the shelves around chest height, where most titles are. */
 export const READING_TILT = -0.14;
+
+/** Before the solar system, on the hall's side of its table, with the wall behind it. */
+export const solarSpot = () => ({ spot: new Vector2(solar.x - 1.75, solar.z), heading: -Math.PI / 2, tilt: -0.3 });
 
 export const entranceSpot = () => new Vector2(stand.x, stand.z);
 

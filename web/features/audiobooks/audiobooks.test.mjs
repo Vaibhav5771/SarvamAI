@@ -5,6 +5,7 @@ import test from "node:test";
 import { wholeWav } from "../assistant/wav.ts";
 import { audiobooks, genresOf } from "./catalogue.ts";
 import { Narrator } from "./narrator.ts";
+import { keepPlace, partNear, placeOf } from "./recordings.ts";
 import { clock, isTime, lengths, locate, startOf, sum } from "./timeline.ts";
 
 const RATE = 1000;
@@ -191,4 +192,81 @@ test("closing it is silence at once, for what is still on its way too", async ()
   assert.equal(t.freed.length, 2);
   await t.narrator.open(1, 5, "en-IN"); // and they can sit down again
   assert.equal(t.now().status, "playing");
+});
+
+const PARTS = [1, 2, 3].map((n) => ({ title: `Chapter ${n}`, seconds: 600, url: `https://archive.org/download/book/${n}.mp3` }));
+
+test("a recording comes from archive.org alone, and its parts follow each other", async () => {
+  const t = setUp();
+  await t.narrator.openRecording(1, async () => PARTS, 2, 90);
+  assert.deepEqual([t.now().status, t.now().at, t.now().total, t.now().page.part], ["playing", 90, 600, "Chapter 2"]);
+  assert.deepEqual([t.audio().src, t.audio().currentTime, t.asked], [PARTS[1].url, 90, []], "nothing is asked of our server");
+  assert.deepEqual([t.now().page.prev, t.now().page.next, t.now().page.next_saved], [1, 3, true]);
+  t.narrator.seek(300);
+  await t.settle();
+  assert.equal(t.audio().currentTime, 300);
+  const heard = t.audio();
+  t.hear(500);
+  assert.equal(t.audio(), heard);
+  t.hear(560);
+  assert.deepEqual([t.audio() === heard, t.audio().src], [false, PARTS[2].url], "the next part is fetched a little before its turn");
+  heard.onended();
+  assert.equal(t.now().status, "ended");
+  await t.narrator.openRecording(1, async () => PARTS, 9);
+  assert.deepEqual([t.now().page.page_no, t.now().page.next, t.now().at], [3, null, 0], "past the last part is the last part");
+});
+
+test("from a page, the recording begins at the part about as far into the book", async () => {
+  const parts = [100, 300, 600].map((seconds, i) => ({ ...PARTS[i], seconds }));
+  assert.deepEqual([-1, 0, 0.09, 0.11, 0.41, 1, 2].map((share) => partNear(parts, share)), [1, 1, 1, 2, 3, 3, 3]);
+  const t = setUp();
+  await t.narrator.openRecording(1, async () => parts, (all) => partNear(all, 0.2));
+  assert.equal(t.now().page.page_no, 2);
+});
+
+test("a recording that can't be reached can be tried again", async () => {
+  const t = setUp();
+  let away = true;
+  const parts = async () => {
+    if (away) throw new Error("away");
+    return PARTS;
+  };
+  await t.narrator.openRecording(1, parts, 2);
+  assert.deepEqual([t.now().status, t.now().trouble], ["trouble", "lost"]);
+  away = false;
+  t.narrator.retry();
+  await t.settle();
+  assert.deepEqual([t.now().status, t.now().page.page_no], ["playing", 2]);
+});
+
+test("the place in each recording is kept, and nonsense is the beginning", () => {
+  const kept = {};
+  globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = v) };
+  assert.deepEqual(placeOf(4), { part: 1, at: 0 });
+  keepPlace(4, { part: 12, at: 85 });
+  keepPlace(7, { part: 2, at: 0 });
+  assert.deepEqual([placeOf(4), placeOf(7)], [{ part: 12, at: 85 }, { part: 2, at: 0 }]);
+  for (const k in kept) kept[k] = "{not json";
+  assert.deepEqual(placeOf(4), { part: 1, at: 0 });
+  delete globalThis.localStorage;
+});
+
+test("the API's own author comes before the spine's, and a recording is known", () => {
+  const [emma] = audiobooks([{ book_id: 3, title: "Emma", n_pages: 696, author: "Jane Austen", recorded: true }]);
+  assert.deepEqual([emma.author, emma.genre, emma.recorded], ["Jane Austen", "Fiction", true]);
+});
+
+test("what is being read is known at once, and a recording's part is never taken for a page", async () => {
+  const { narrator, now, settle } = setUp();
+  assert.equal(narrator.reading, null);
+  const parts = async () => [{ title: "One", seconds: 60, url: "https://archive.org/1.mp3" }, { title: "Two", seconds: 60, url: "https://archive.org/2.mp3" }];
+  void narrator.openRecording(1, parts, 2);
+  assert.deepEqual(narrator.reading, { page: 2, lang: "en-IN", recorded: true });
+  await settle();
+  assert.equal(now().page.part, "Two");
+  void narrator.open(1, 0, "ta-IN"); // another language, chosen halfway
+  assert.deepEqual(narrator.reading, { page: 0, lang: "ta-IN", recorded: false });
+  assert.equal(now().page, null);
+  await settle();
+  assert.equal(narrator.reading.page, 5); // where the book turned out to begin
 });

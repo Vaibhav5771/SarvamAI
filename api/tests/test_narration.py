@@ -104,7 +104,7 @@ def test_opening_a_page_makes_no_sound(client, sarvam):
 def test_only_the_clip_asked_for_is_made_and_only_once(client, sarvam, tmp_path):
     url = client.get("/books/1/narration/1").json()["clips"][0]["audio_url"]
     assert client.get(url).content == client.get(url).content == b"RIFF"
-    assert [s["speaker"] for s in sarvam.spoken] == ["shubh_en_audiobook"]
+    assert [s["speaker"] for s in sarvam.spoken] == ["aditi_en_stories"]
     assert [c["saved"] for c in client.get("/books/1/narration/1").json()["clips"]][:2] == [True, False]
     rows = get_connection(tmp_path / "app.db").execute("SELECT service FROM usage_log").fetchall()
     assert [r["service"] for r in rows] == ["audiobook"]

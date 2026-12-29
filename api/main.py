@@ -1,14 +1,13 @@
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import config
-import speech
-from ask_service import NOT_FOUND_ANSWERS
 from db import init_db
 from routes import ask, audio, books, hall, history, kept, listen, narration, notes, reply, talk
-from seed import seed_if_empty
+from seed import seed_if_empty, seed_library
 
 
 @asynccontextmanager
@@ -16,7 +15,8 @@ async def lifespan(app: FastAPI):
     conn = init_db(config.DATABASE_PATH)
     if config.SEED_ON_BOOT:
         seed_if_empty(conn)
-    speech.warm_not_found_cache(conn, NOT_FOUND_ANSWERS)
+        # Beside the server: a deployment waits only a minute and a half for it to answer.
+        threading.Thread(target=seed_library, args=(config.DATABASE_PATH,), daemon=True).start()
     conn.close()
     yield
 

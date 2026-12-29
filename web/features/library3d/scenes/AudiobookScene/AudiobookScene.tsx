@@ -32,6 +32,8 @@ type Props = {
   /** they stand there, so the headphones can be taken */
   arrived: boolean;
   listening: Listening;
+  /** no waiting for the headphones either */
+  skipping: boolean;
   onHover: (id: string | null) => void;
   onSelect: (id: string, door: number) => void;
   /** the headphones are on */
@@ -65,7 +67,7 @@ export function AudiobookScene({ textures, highlighted, desk, arrived, listening
   ));
 }
 
-type DeskProps = Pick<Props, "textures" | "arrived" | "listening" | "onHover" | "onSelect" | "onWorn"> & {
+type DeskProps = Pick<Props, "textures" | "arrived" | "listening" | "skipping" | "onHover" | "onSelect" | "onWorn"> & {
   look: DeskLook;
   place: Place;
   things: { pair: ReturnType<typeof headphones>; post: ReturnType<typeof headphoneStand>; shadow: THREE.Material; hole: THREE.Material };
@@ -78,7 +80,7 @@ type DeskProps = Pick<Props, "textures" | "arrived" | "listening" | "onHover" | 
   busy: boolean;
 };
 
-function Desk({ look, place: at, things: { pair, post, shadow, hole }, slab, size: { width, height }, textures, highlighted, near, arrived, listening, busy, onHover, onSelect, onWorn }: DeskProps) {
+function Desk({ look, place: at, things: { pair, post, shadow, hole }, slab, size: { width, height }, textures, highlighted, near, arrived, listening, skipping, busy, onHover, onSelect, onWorn }: DeskProps) {
   const invalidate = useThree((s) => s.invalidate);
   const get = useThree((s) => s.get);
   const looks = useMemo(() => deskLooks(textures, look), [textures, look]);
@@ -142,7 +144,7 @@ function Desk({ look, place: at, things: { pair, post, shadow, hole }, slab, siz
   useEffect(() => {
     place();
     if (listening !== "in" && listening !== "out") return;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = skipping || matchMedia("(prefers-reduced-motion: reduce)").matches;
     const here = way.current;
     const tween = gsap.to(here, {
       w: listening === "in" ? 1 : 0,
@@ -156,7 +158,7 @@ function Desk({ look, place: at, things: { pair, post, shadow, hole }, slab, siz
       },
     });
     return () => void tween.kill();
-  }, [listening, place]);
+  }, [listening, skipping, place]);
 
   const lit = highlighted && !busy;
   useEffect(() => {

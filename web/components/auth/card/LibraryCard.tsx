@@ -1,6 +1,8 @@
 import { cn } from "@/lib/utils";
 
-import { initials, languageOf, type CardFace } from "./cardFace";
+import { languageOf, tagOf } from "@/lib/languages";
+
+import { initials, type CardFace } from "./cardFace";
 
 const DATE = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
@@ -52,7 +54,7 @@ export function LibraryCard({ face, fresh, stamped, complete }: { face: CardFace
         <Line label="Email" value={face.email} className="card-text" fresh={!!fresh?.email} />
         <div>
           <div className="card-optional" data-gone={!language && !!complete}>
-            <Line label="I think in" value={language?.label} lang={language?.code} className="card-language" fresh={!!fresh?.language} />
+            <Line label="I think in" value={language?.label} lang={language && tagOf(language.code)} className="card-language" fresh={!!fresh?.language} />
           </div>
           <div className="grid grid-cols-[1.25fr_1fr] gap-[4cqw]">
             <Line label="Card no." value={face.number ?? "SM ••• •••"} className="card-text card-number" fresh={!!fresh?.number} />

@@ -51,6 +51,7 @@ export function CardStack({ books, selected, onSelect, onOpen }: Props) {
           const depth = (i - top + n) % n;
           const d = Math.min(depth, DEEPEST);
           const first = depth === 0;
+          if (depth > DEEPEST + 1 && depth !== n - 1) return null; // out of sight, and not about to come up
           return (
             <motion.button
               key={book.id}

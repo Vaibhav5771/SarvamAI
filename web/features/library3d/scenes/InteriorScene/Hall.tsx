@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import { type Material, Mesh } from "three";
 
 import hall from "../../data/interior.json" with { type: "json" };
 import { type InteriorTextures, useInteriorModel } from "./assets";
@@ -10,7 +9,7 @@ import { SignText } from "./SignText";
 
 const { room } = hall;
 const BLACK = signMaterial(0.02, 0.02, 0.021);
-const PIECES = ["Room", "RoomTrim"]; // not "RoomBooks": the plain shelf they stood on is the reader's own cabinet now
+const PIECES = ["Room", "RoomTrim"];
 
 /** The lobby behind the doors: walls, desk, lamps and reading tables, everything but the genre cabinets. */
 export function Hall({ textures }: { textures: InteriorTextures }) {
@@ -19,8 +18,6 @@ export function Hall({ textures }: { textures: InteriorTextures }) {
     const looks = hallLooks(textures);
     return PIECES.map((name) => {
       const piece = nodes[name].clone(true);
-      // The boards of that shelf are the only white in the trim.
-      if (name === "RoomTrim") for (const o of [...piece.children]) if (o instanceof Mesh && (o.material as Material).name === "white") o.removeFromParent();
       return dress(piece, looks);
     });
   }, [nodes, textures]);

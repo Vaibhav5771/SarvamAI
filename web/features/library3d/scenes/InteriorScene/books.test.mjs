@@ -41,6 +41,13 @@ test("every titled book is found by the pointer, and is never taken for another"
   }
 });
 
+test("no door opens on shelves without a title", () => {
+  for (const genre of CABINETS.filter((g) => g !== MINE)) {
+    const behind = Array.from({ length: genre.bays }, (_, door) => booksOf(genre).filter((b) => doorAt(genre, b.x) === door).length);
+    assert.ok(Math.min(...behind) >= 1 && Math.max(...behind) - Math.min(...behind) <= 1, `${genre.id}: ${behind}`);
+  }
+});
+
 test("a book on its shelf stands exactly where the bake put it, wherever the reader is", () => {
   for (const { book, name } of CASES) {
     const { position, quaternion } = poseAt(book, onShelf(), new Vector3(0.4, 1.6, 1.7), null);

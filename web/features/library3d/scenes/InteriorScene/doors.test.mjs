@@ -61,7 +61,7 @@ test("every title has a spine of its own, and no title comes twice", () => {
   const all = Object.values(books).flat().map(String);
   assert.equal(new Set(all).size, all.length);
   for (const g of hall.genres) {
-    assert.equal(spines[g.id].length, books[g.id].length, g.id);
+    assert.ok(spines[g.id].length >= books[g.id].length, g.id); // the ones left over stay untitled
     assert.equal(new Set(spines[g.id].map(([x, z]) => `${x},${z}`)).size, spines[g.id].length, g.id);
   }
 });

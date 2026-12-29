@@ -7,6 +7,7 @@ import json
 import re
 from typing import NamedTuple
 
+from languages import LANGUAGES
 from personas import persona_block
 from sarvam import get_client as _get_client
 from textutil import locate_quote, merge_overlaps
@@ -78,7 +79,7 @@ WHOLE_BOOK_LINE = (
     "notes and introductions when the author's own words are there."
 )
 
-LANGUAGE_NAMES = {"hi-IN": "Hindi", "mr-IN": "Marathi", "en-IN": "English"}
+LANGUAGE_NAMES = {code: language.name for code, language in LANGUAGES.items()}
 
 
 class ChatUsage:

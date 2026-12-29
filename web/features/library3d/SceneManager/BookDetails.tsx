@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { Citation } from "@/components/answer/AnswerCard";
+import { unlock } from "@/features/audiobooks/unlock";
 import { useApi } from "@/lib/api";
 
 import type { Genre } from "../CameraController/hall";
 import type { Book } from "../scenes/InteriorScene/books";
-import { printedAt, wordsOf } from "../scenes/OpenBookScene/bookPages";
+import { printedAt, startsAt, wordsOf } from "../scenes/OpenBookScene/bookPages";
 import { BookActions } from "./BookActions";
 import type { OpenBook } from "./BookControls";
 import { ReadingPanel } from "./ReadingPanel";
@@ -23,12 +24,12 @@ type Props = {
 /** The words of the open book. Readers see them printed on its pages, in the picture; here they are fetched, handed to
     the picture, and said again for a screen reader. Beside it are the actions, and once the reader settles down to
     read, by asking to or by turning into the text, Smriti takes their place. */
-export function BookDetails({ genre, book, turned, focus, onPages, onStep, onGo, onReading, onPutBack, onRemoved }: Props) {
+export function BookDetails({ genre, book, turned, focus, onPages, onStep, onGo, onReading, onHear, onPutBack, onRemoved }: Props) {
   const { apiFetch } = useApi();
   const [reading, setReading] = useState(false);
   const [cited, setCited] = useState<{ citations: Citation[]; active: number }>({ citations: [], active: 0 });
   // Where the book should open. It waits until the whole text is here, as only then a page's place is known.
-  const [aim, setAim] = useState<{ page: number; quote: boolean } | null>(null);
+  const [aim, setAim] = useState<{ page: number; quote: boolean; /** the book itself begins there, after contents and introductions */ start?: boolean } | null>(null);
   const reached = useRef<typeof aim>(null);
   const quotes = useMemo(
     () => cited.citations.flatMap((c, i): Quote[] => (c.page_no !== null && c.start !== null && c.end !== null ? [{ page_no: c.page_no, start: c.start, end: c.end, active: i === cited.active }] : [])),
@@ -51,7 +52,7 @@ export function BookDetails({ genre, book, turned, focus, onPages, onStep, onGo,
     if (!aim || !whole || reached.current === aim) return;
     reached.current = aim;
     const lit = aim.quote ? pages.findIndex((p) => p.kind === "text" && p.marks?.some((m) => m.active)) : -1;
-    onGo(lit >= 0 ? lit : printedAt(pages, aim.page));
+    onGo(lit >= 0 ? lit : aim.start ? startsAt(pages, aim.page) : printedAt(pages, aim.page));
   }, [aim, whole, pages, onGo]);
 
   // The bookmark. Leafing through the first pages of a book half read doesn't move it back.
@@ -112,6 +113,14 @@ export function BookDetails({ genre, book, turned, focus, onPages, onStep, onGo,
     onStep,
     onMark: mark,
     onClose: onPutBack,
+    // From the page they are at; before the text, from where they left off.
+    onHear:
+      stored && stored.n_pages > 0 && stored.audiobook !== false
+        ? () => {
+            unlock();
+            onHear({ id: stored.book_id, page: atPage });
+          }
+        : undefined,
   };
   return (
     <section ref={self} tabIndex={-1} aria-label={`${book.title}, open`} className="outline-none">
@@ -126,7 +135,8 @@ export function BookDetails({ genre, book, turned, focus, onPages, onStep, onGo,
           onRemove={remove}
           onRead={() => {
             setReading(true);
-            setAim({ page: stored?.progress?.last_page ?? 0, quote: false });
+            const [left, begins] = [stored?.progress?.last_page ?? 0, stored?.begins ?? 1];
+            setAim(left > begins ? { page: left, quote: false } : { page: begins, quote: false, start: true });
           }}
           {...shared}
         />

@@ -10,6 +10,7 @@ import { doorAt } from "../scenes/InteriorScene/doors";
 import { shelved } from "../scenes/InteriorScene/ownBooks";
 import type { Printed } from "../scenes/OpenBookScene/bookPages";
 import { BookDetails } from "./BookDetails";
+import type { ToHear } from "./LibraryBackdrop";
 
 type Props = {
   genre: Genre;
@@ -35,6 +36,8 @@ export type OpenBook = {
   onGo: (page: number) => void;
   /** the reader has settled down to read, or stopped */
   onReading: (reading: boolean) => void;
+  /** they would rather listen to it: to the tablets with it */
+  onHear: (book: ToHear) => void;
 };
 
 /** The books behind the open door for the keyboard and the screen reader, and the one taken out. */

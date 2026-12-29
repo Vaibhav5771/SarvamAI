@@ -27,8 +27,8 @@ export type Verdict = Sound & {
   memory_delta: { fact: string } | null;
 };
 type Line = Sound & { kind: "greeting" | "goodbye" | "unclear"; line: string };
-/** From the hall's guide: `go` is where she walks the reader, and `general` that it isn't from the library's own records. */
-export type Guidance = Sound & { kind: "guide"; line: string; go: string | null; general: boolean };
+/** From the hall's guide: `go` is where she walks the reader, `wish` what is done at the solar system, and `general` that it isn't from the library's own records. */
+export type Guidance = Sound & { kind: "guide"; line: string; go: string | null; wish?: string | null; general: boolean };
 /** What POST /books/{id}/talk gives back, and POST /hall/talk. */
 export type Turn = Answer | Verdict | Line | Guidance | { kind: "repeat" } | { kind: "other" };
 
@@ -97,7 +97,8 @@ export class CallEngine {
     if (this.call.live || !this.outside) return;
     const visit = ++this.visit;
     const here = () => visit === this.visit;
-    const { socket, about, onNote } = this.outside;
+    const { socket, onNote } = this.outside;
+    const wanted = () => this.outside!.about().lang; // they may choose another while the line is opened
     this.dispatch({ type: "start" });
     if (!navigator.mediaDevices?.getUserMedia) return this.fail("no-mic");
     try {
@@ -110,13 +111,15 @@ export class CallEngine {
       return;
     }
     if (!here()) return;
-    const line = await socket("/listen", { ...(this.bookId === null ? { hall: true } : { book_id: Number(this.bookId) }), lang: about().lang });
+    const lang = wanted();
+    const line = await socket("/listen", { ...(this.bookId === null ? { hall: true } : { book_id: Number(this.bookId) }), lang });
     if (!here()) return line.close();
     this.socket = line;
     line.onclose = () => here() && this.fail("lost");
     line.onmessage = (message) => {
       if (!here()) return;
       const { event, text } = JSON.parse(message.data as string) as { event: string; text: string | null };
+      if (event === "ready" && wanted() !== lang) this.speakIn(wanted());
       if (event === "idle") {
         onNote("silence");
         this.end();

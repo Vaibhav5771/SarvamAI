@@ -14,6 +14,8 @@ const FILES = {
 };
 export type InteriorTextures = Record<keyof typeof FILES, THREE.Texture>;
 const URLS = Object.values(FILES);
+/** All that is downloaded for the hall before it can be drawn. */
+export const INTERIOR_URLS = [MODEL_URL, ...URLS];
 
 /* Named, so React sees the same function each time: a new one would send every texture to the GPU again. */
 function prepareList(list: unknown) {

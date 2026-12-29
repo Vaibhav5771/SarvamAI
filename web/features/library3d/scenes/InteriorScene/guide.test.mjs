@@ -31,3 +31,8 @@ test("from afar she flies over the cabinets and under the ceiling", () => {
     if (Math.hypot(x - WAITING.x, z + 2.5 - WAITING.z) >= 3) assert.ok(top > floor + 2.6 + 0.2 && top < ceiling - 0.2, `${top}`);
   }
 });
+
+test("at the solar system she is at the solar system", () => {
+  assert.equal(at({ target: "solar" }), "solar");
+  assert.equal(spotOf("solar"), "solar");
+});

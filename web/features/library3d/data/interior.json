@@ -7,6 +7,7 @@
   "middle": { "x": 0, "z": -6.5 },
   "stand": { "x": 0, "z": -1.2 },
   "guide": { "x": -1.9, "z": -2.9, "radius": 0.2 },
+  "solar": { "x": 8.1, "z": -1.45, "radius": 0.62 },
   "desk": { "x": [-1.7, 1.7], "z": [-10, -9.2] },
   "tables": [
     { "x": [7.2, 9], "z": [-5.1, -2.9] },
@@ -18,10 +19,10 @@
     { "id": "science", "label": "Science", "at": [4.7, -5.05], "facing": 0, "width": 3.4, "height": 2.6, "bays": 4, "shelves": 5, "back": "#17444a", "books": ["#1f6470", "#dfe5e2", "#2b3f66", "#6fa3a0", "#d2a13e", "#16313c", "#9fb7bd"] },
     { "id": "technology", "label": "Technology", "at": [-4.7, -8.25], "facing": 0, "width": 3.4, "height": 2.6, "bays": 3, "shelves": 5, "back": "#2b3440", "books": ["#20262e", "#e6e7e6", "#3b6ea5", "#c8552b", "#6d7a86", "#0f4c5c", "#b9c0c4"] },
     { "id": "history", "label": "History", "at": [4.7, -8.25], "facing": 0, "width": 3.4, "height": 2.6, "bays": 3, "shelves": 5, "back": "#4f3318", "books": ["#6a3b1c", "#8c2f22", "#b58a4a", "#3d4a2c", "#d8c39a", "#4a2a1c", "#23303f"] },
-    { "id": "philosophy", "label": "Philosophy", "at": [-5.65, -12.77], "facing": 0, "width": 2.5, "height": 3.95, "bays": 3, "shelves": 8, "back": "#26402f", "books": ["#2c4a38", "#cfc2a0", "#5b6b4a", "#7a5a34", "#1d2b26", "#a9a184", "#6e2f2a"] },
-    { "id": "business", "label": "Business", "at": [-3.15, -12.77], "facing": 0, "width": 2.5, "height": 3.95, "bays": 2, "shelves": 8, "back": "#1c2c4a", "books": ["#1d3358", "#d9dadb", "#b08a3c", "#4b5563", "#8a1f2b", "#e9e4d6", "#2c5e53"] },
-    { "id": "biography", "label": "Biography", "at": [3.15, -12.77], "facing": 0, "width": 2.5, "height": 3.95, "bays": 2, "shelves": 8, "back": "#6a3a26", "books": ["#a4502f", "#e2d4bd", "#5d3a4f", "#38505a", "#c79a63", "#7b2d26", "#efe9dc"] },
-    { "id": "mystery", "label": "Mystery", "at": [5.65, -12.77], "facing": 0, "width": 2.5, "height": 3.95, "bays": 3, "shelves": 8, "back": "#1b1a22", "books": ["#16151b", "#7a1420", "#2a2f45", "#50505a", "#b8a27a", "#2d1a26", "#8f8f92"] }
+    { "id": "philosophy", "label": "Philosophy", "at": [-5.35, -12.77], "facing": 0, "width": 1.9, "height": 3.95, "bays": 2, "shelves": 8, "back": "#26402f", "books": ["#2c4a38", "#cfc2a0", "#5b6b4a", "#7a5a34", "#1d2b26", "#a9a184", "#6e2f2a"] },
+    { "id": "business", "label": "Business", "at": [-2.85, -12.77], "facing": 0, "width": 1.9, "height": 3.95, "bays": 2, "shelves": 8, "back": "#1c2c4a", "books": ["#1d3358", "#d9dadb", "#b08a3c", "#4b5563", "#8a1f2b", "#e9e4d6", "#2c5e53"] },
+    { "id": "biography", "label": "Biography", "at": [2.85, -12.77], "facing": 0, "width": 1.9, "height": 3.95, "bays": 2, "shelves": 8, "back": "#6a3a26", "books": ["#a4502f", "#e2d4bd", "#5d3a4f", "#38505a", "#c79a63", "#7b2d26", "#efe9dc"] },
+    { "id": "mystery", "label": "Mystery", "at": [5.35, -12.77], "facing": 0, "width": 1.9, "height": 3.95, "bays": 2, "shelves": 8, "back": "#1b1a22", "books": ["#16151b", "#7a1420", "#2a2f45", "#50505a", "#b8a27a", "#2d1a26", "#8f8f92"] }
   ],
-  "mine": { "id": "mine", "label": "My Shelf", "at": [8.15, -12.77], "facing": 0, "width": 2.5, "height": 3.95, "bays": 2, "shelves": 8, "back": "#3b2d5c", "books": ["#3b2d5c", "#d9d4e6", "#7a5ea8", "#20183a", "#b9a7d6"] }
+  "mine": { "id": "mine", "label": "My Shelf", "at": [7.85, -12.77], "facing": 0, "width": 1.9, "height": 3.95, "bays": 2, "shelves": 8, "back": "#3b2d5c", "books": ["#3b2d5c", "#d9d4e6", "#7a5ea8", "#20183a", "#b9a7d6"] }
 }

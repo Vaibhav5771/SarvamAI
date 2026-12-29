@@ -4,7 +4,7 @@ import { metaFor } from "../library3d/data/bookMeta.ts";
 import names from "../library3d/data/books.json" with { type: "json" };
 import hall from "../library3d/data/interior.json" with { type: "json" };
 
-export type Stored = { book_id: number; title: string; n_pages: number; /** the first page of the book itself, after introductions */ begins?: number; progress?: { last_page: number; max_page: number } | null; /** brought by the reader, with what they wrote on its card */ own?: boolean; author?: string | null; genre?: string | null; about?: string | null; /** false: kept on their shelf only */ audiobook?: boolean };
+export type Stored = { book_id: number; title: string; n_pages: number; /** the first page of the book itself, after introductions */ begins?: number; progress?: { last_page: number; max_page: number } | null; /** brought by the reader, with what they wrote on its card */ own?: boolean; author?: string | null; genre?: string | null; about?: string | null; /** false: kept on their shelf only */ audiobook?: boolean; /** there is a free recording of the whole of it */ recorded?: boolean };
 export type Audiobook = {
   id: number;
   title: string;
@@ -19,6 +19,8 @@ export type Audiobook = {
   dark: boolean;
   /** what its own card says it is about; the others are asked for */
   about?: string;
+  /** there is a free recording of the whole of it, in English */
+  recorded?: boolean;
 };
 
 const OTHER = "Your books";
@@ -50,8 +52,8 @@ export function audiobooks(stored: Stored[]): Audiobook[] {
       const colours = (shelf?.genre ?? hall.genres[0]).books;
       const cloth = colours[[...b.title].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % colours.length];
       return {
-        id: b.book_id, title: b.title, author: metaFor(b.title)?.author ?? shelf?.author ?? "", genre: shelf?.genre.label ?? OTHER,
-        ...placeIn(b), cloth, dark: brightness(cloth) > 0.55,
+        id: b.book_id, title: b.title, author: b.author ?? metaFor(b.title)?.author ?? shelf?.author ?? "", genre: shelf?.genre.label ?? OTHER,
+        ...placeIn(b), cloth, dark: brightness(cloth) > 0.55, recorded: b.recorded,
       };
     });
 }

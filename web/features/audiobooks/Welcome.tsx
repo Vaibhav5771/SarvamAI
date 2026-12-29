@@ -2,9 +2,9 @@
 
 import { Headphones, Play } from "lucide-react";
 
+import { LANGUAGES, MAIN, NARRATED } from "@/lib/languages";
 import { cn } from "@/lib/utils";
 
-import { LANGUAGES } from "../assistant/useCall";
 import { READABLE } from "../library3d/data/bookMeta";
 import { audiobooks } from "./catalogue";
 import { Cover } from "./Cover";
@@ -34,11 +34,12 @@ export function Welcome({ width, height, hue }: { width: number; height: number;
           </p>
           <p className="mt-6 text-[1.9rem] text-white/75">Read aloud by Sarvam AI</p>
           <p className="mt-9 flex gap-3.5">
-            {[...LANGUAGES].sort((a, b) => a.name.localeCompare(b.name)).map(({ code, label }) => (
+            {NARRATED.slice(0, MAIN.length).map(({ code, label }) => (
               <span key={code} className={cn("flex h-15 items-center rounded-full border border-white/20 bg-white/12 px-6.5 text-[1.6rem] font-medium", code !== "en-IN" && "font-indic")}>
                 {label}
               </span>
             ))}
+            <span className="flex h-15 items-center px-2 text-[1.6rem] font-medium whitespace-nowrap text-white/75">+{LANGUAGES.length - MAIN.length} more</span>
           </p>
         </div>
         <div className="relative h-[34rem] w-[41rem] shrink-0">

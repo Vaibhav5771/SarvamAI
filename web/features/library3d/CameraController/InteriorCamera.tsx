@@ -8,7 +8,8 @@ import { MathUtils, PerspectiveCamera, Vector2 } from "three";
 import hall from "../data/interior.json" with { type: "json" };
 import { STANDS } from "../scenes/FrontDeskScene/frontDesk";
 import { type Eye, type Place, PLACES, seatedEye, sittingDown, TIMES } from "../scenes/AudiobookScene/desk";
-import { doorSpot, entranceSpot, EYE_HEIGHT, type Genre, headingTo, lens, READING_TILT, shortWay, tiltAt, viewingSpot, walkBetween } from "./hall";
+import { solarEye } from "../scenes/SolarScene/eye";
+import { doorSpot, entranceSpot, EYE_HEIGHT, type Genre, headingTo, lens, READING_TILT, shortWay, solarSpot, tiltAt, viewingSpot, walkBetween } from "./hall";
 
 const PACE = 2.4; // metres a second
 const CADENCE = 1.85; // footsteps a second
@@ -28,7 +29,11 @@ export type InteriorCameraProps = {
   desk: number | null;
   /** or to the front desk */
   atFront: boolean;
+  /** or to the solar system, where solarEye takes over */
+  atSolar: boolean;
   listening: Listening;
+  /** they want to be there at once: the walk and the sitting down end where they would have */
+  skipping: boolean;
   /** they stand behind the chairs again */
   onStood: () => void;
   /** the cabinet to walk to; null is the view from the entrance */
@@ -46,11 +51,12 @@ export type InteriorCameraProps = {
 
 /** The reader's own eyes in the lobby: walks to a cabinet, and looks around by dragging or with the arrow keys.
     It takes over exactly where AnimationController's walk through the doors ends, so nothing jumps. */
-export function InteriorCamera({ target, door, desk, atFront, listening, trip, still, onArrive, onLook, onStood }: InteriorCameraProps) {
+export function InteriorCamera({ target, door, desk, atFront, atSolar, listening, skipping, trip, still, onArrive, onLook, onStood }: InteriorCameraProps) {
   const get = useThree((s) => s.get);
   // Plain numbers, so GSAP can tween them.
   const pose = useRef({ x: hall.stand.x, z: hall.stand.z, yaw: 0, pitch: 0, gait: 0, steps: 0 });
   const walking = useRef(false);
+  const walk = useRef<gsap.core.Timeline | null>(null);
   const last = useRef<Genre | null>(null);
   /** from where they sat down, and how far they have */
   const seat = useRef<{ from: Eye | null; at: Place; s: number }>({ from: null, at: PLACES[0], s: 0 });
@@ -85,7 +91,7 @@ export function InteriorCamera({ target, door, desk, atFront, listening, trip, s
     const aspect = size.width / size.height;
     const p = pose.current;
     const from = new Vector2(p.x, p.z);
-    const place = atFront ? FRONT : desk === null ? null : PLACES[desk];
+    const place = atFront ? FRONT : atSolar ? solarSpot() : desk === null ? null : PLACES[desk];
     const to = place ? place.spot.clone() : !target ? entranceSpot() : door === null ? viewingSpot(target, aspect) : doorSpot(target, door, aspect);
     const path = walkBetween(from, to);
     const length = path.getLength();
@@ -96,7 +102,7 @@ export function InteriorCamera({ target, door, desk, atFront, listening, trip, s
     // A step or two before the same cabinet is taken with the eyes on its shelves.
     const stepping = target !== null && last.current === target && length < 3;
     last.current = target;
-    const walk = { t: 0 };
+    const way = { t: 0 };
 
     gsap.killTweensOf(p); // a head still turning from the last drag
     walking.current = true;
@@ -108,28 +114,33 @@ export function InteriorCamera({ target, door, desk, atFront, listening, trip, s
           told.current.onArrive();
         },
       })
-      .to(walk, {
+      .to(way, {
         t: 1,
         duration: seconds,
         ease: "power2.inOut",
         onUpdate: () => {
-          const here = path.getPoint(walk.t);
+          const here = path.getPoint(way.t);
           p.x = here.x;
           p.z = here.y;
           // The eyes go where the feet go, and turn to the shelves on the way in.
-          const ahead = path.getPoint(Math.min(1, walk.t + AHEAD / length));
+          const ahead = path.getPoint(Math.min(1, way.t + AHEAD / length));
           if (!stepping && ahead.distanceTo(here) > 0.3) wayYaw = shortWay(wayYaw, headingTo(here, ahead.x, ahead.y));
-          p.yaw = MathUtils.lerp(MathUtils.lerp(startYaw, wayYaw, MathUtils.smoothstep(walk.t, 0, 0.35)), endYaw, MathUtils.smoothstep(walk.t, stepping ? 0 : 0.45, 1));
+          p.yaw = MathUtils.lerp(MathUtils.lerp(startYaw, wayYaw, MathUtils.smoothstep(way.t, 0, 0.35)), endYaw, MathUtils.smoothstep(way.t, stepping ? 0 : 0.45, 1));
         },
       })
       .to(p, { pitch: place ? place.tilt : !target ? 0 : door === null ? tiltAt(target, to, aspect) : READING_TILT, duration: seconds * 0.6, ease: "sine.inOut" }, 0)
       .to(p, { steps: `+=${seconds * CADENCE}`, duration: seconds, ease: "none" }, 0)
       .to(p, { gait: 1, duration: seconds * 0.3, ease: "sine.inOut" }, 0)
       .to(p, { gait: 0, duration: seconds * 0.35, ease: "sine.inOut" }, seconds * 0.65);
+    walk.current = tl;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) tl.progress(1);
     invalidate();
     return () => void tl.kill();
-  }, [get, target, desk, atFront, door, trip]);
+  }, [get, target, desk, atFront, atSolar, door, trip]);
+
+  useEffect(() => {
+    if (skipping && walking.current) walk.current?.progress(1);
+  }, [skipping]);
 
   // Into the chair and out of it again, from wherever they are on the way.
   useEffect(() => {
@@ -137,7 +148,7 @@ export function InteriorCamera({ target, door, desk, atFront, listening, trip, s
     const { size, camera, invalidate } = get();
     const p = pose.current;
     const here = seat.current;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = skipping || matchMedia("(prefers-reduced-motion: reduce)").matches;
     let tween: gsap.core.Tween;
     if (listening === "in") {
       gsap.killTweensOf(p);
@@ -158,7 +169,7 @@ export function InteriorCamera({ target, door, desk, atFront, listening, trip, s
       });
     invalidate();
     return () => void tween.kill();
-  }, [get, desk, listening]);
+  }, [get, desk, listening, skipping]);
 
   useEffect(() => {
     const { gl, invalidate } = get();
@@ -239,6 +250,16 @@ export function InteriorCamera({ target, door, desk, atFront, listening, trip, s
       camera.near = NEAR;
       camera.updateProjectionMatrix();
     }
+    // At the solar system the eyes leave the feet behind.
+    const { k, position, quaternion, fov: narrow, near, aside } = solarEye;
+    if (k > 0) {
+      camera.position.lerp(position, k);
+      camera.quaternion.slerp(quaternion, k);
+      camera.fov = MathUtils.lerp(fov, narrow, k);
+      camera.near = MathUtils.lerp(NEAR, near, k);
+      // The middle of what the panel leaves free is the middle of the picture.
+      camera.setViewOffset(size.width, size.height, (aside.x / 2) * k, (aside.y / 2) * k, size.width, size.height);
+    } else if (camera.view?.enabled) camera.clearViewOffset();
   });
 
   return null;

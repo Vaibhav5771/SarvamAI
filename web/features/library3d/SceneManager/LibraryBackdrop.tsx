@@ -11,13 +11,15 @@ import type { Listening } from "../CameraController/InteriorCamera";
 import { type DeskBook, stageOf } from "@/features/uploads/state";
 import { useOwnBooks } from "@/features/uploads/useOwnBooks";
 
-import { cabinetOf, FRONT_DESK, MINE } from "../data/cabinets";
+import { cabinetOf, FRONT_DESK, MINE, SOLAR } from "../data/cabinets";
 import { deskOf, DESKS } from "../scenes/AudiobookScene/screen";
 import type { Upload } from "../scenes/InteriorScene/books";
 import { placeOf, spotOf } from "../scenes/InteriorScene/guide";
 import type { Printed } from "../scenes/OpenBookScene/bookPages";
 import type { Turner } from "../scenes/OpenBookScene/PageTurnController";
+import { Solar } from "../scenes/SolarScene/solar";
 import { HallControls } from "./HallControls";
+import { opening } from "./opening";
 import { PANEL, usePanelFits } from "./panel";
 
 const LibraryCanvas = dynamic(() => import("./LibraryCanvas"), { ssr: false });
@@ -32,6 +34,7 @@ class KeepPicture extends Component<{ onFail: () => void; children: ReactNode },
   componentDidCatch() {
     entrance.expect(false);
     this.props.onFail();
+    opening.forget();
     import("../scenes/ExteriorScene/assets").then((m) => m.forgetAssets()).catch(() => {});
     import("../scenes/InteriorScene/assets").then((m) => m.forgetInterior()).catch(() => {});
   }
@@ -51,6 +54,8 @@ export function LibraryBackdrop() {
 }
 
 const NONE: Upload[] = [];
+/** A book from a cabinet, on its way to be listened to: its number, and the page it lay open at (null: where they left off). */
+export type ToHear = { id: number; page: number | null };
 const HOME = 2600; // milliseconds: more than a book takes to shut and go back to its shelf
 
 function Backdrop() {
@@ -70,6 +75,9 @@ function Backdrop() {
   const [spread, setSpread] = useState({ turned: 0, focus: 0 });
   const [atBook, setAtBook] = useState(false); // settled down to read the book in hand
   const [listening, setListening] = useState<Listening>(null);
+  const [toHear, setToHear] = useState<ToHear | null>(null); // the tablet opens at this book
+  const [skipping, setSkipping] = useState(false); // straight to the tablet, without the walk and the chair
+  const [solar] = useState(() => new Solar());
   const fits = usePanelFits();
   const turner = useRef<Turner | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -112,6 +120,8 @@ function Backdrop() {
       setBook(null);
       setHovered(null);
       setListening(null);
+      setToHear(null);
+      setSkipping(false);
       setCome(false);
       setWantedHere(true);
     },
@@ -138,6 +148,8 @@ function Backdrop() {
       setPointed(null);
       setBook(null);
       setHovered(null);
+      setToHear(null);
+      setSkipping(false);
       setTarget(id);
       setTrip((t) => t + 1);
     },
@@ -155,7 +167,7 @@ function Backdrop() {
   // A click on a cabinet brings the reader to it; once there, a click opens the door it lands on.
   const onSelect = useCallback(
     (id: string, at: number) => {
-      if (listening) return; // they are sitting down
+      if (listening || target === SOLAR) return; // they are sitting down, or have the planets in their hands
       if (deskOf(id) !== null && id === target && book === null) {
         if (arrived) setListening("in");
       } else if (book !== null) setBook(null); // a click past the book in hand puts it back
@@ -176,7 +188,19 @@ function Backdrop() {
     setHovered(null);
     setListening("in");
   }, []);
-  const onWorn = useCallback(() => setListening("on"), []);
+  // From the book in their hands: it goes back to its shelf, and they walk to a tablet and sit down without another click.
+  const onHear = useCallback(
+    (book: ToHear) => {
+      walkTo(DESKS[0].id);
+      setToHear(book);
+    },
+    [walkTo],
+  );
+  const onSkip = useCallback(() => setSkipping(true), []);
+  const onWorn = useCallback(() => {
+    setListening("on");
+    setSkipping(false);
+  }, []);
   const onLeave = useCallback(() => setListening((l) => l && "out"), []);
   // Up from the chair, they walk away from it.
   const onStood = useCallback(() => {
@@ -196,9 +220,12 @@ function Backdrop() {
   const onArrive = useCallback(() => {
     setArrived(true);
     setSettled(true);
-  }, []);
+    if (toHear) setListening("in");
+  }, [toHear]);
   // Smriti walks them there; every door stays shut, as with the buttons.
   const onGuided = useCallback((spot: string) => walkTo(spot === "entrance" ? null : spot === "audiobooks" ? DESKS[0].id : spot), [walkTo]);
+  // At the solar system she does what she was asked there, and from anywhere else she takes them to it first.
+  const onWish = useCallback((what: string) => solar.wish(what), [solar]);
   const onCome = useCallback(() => setCome(true), []);
   const onCall = useCallback(() => setWantedHere(true), []);
   const onDismiss = useCallback(() => {
@@ -208,7 +235,7 @@ function Backdrop() {
   const floatsAt = useCallback(() => floating.current?.getBoundingClientRect() ?? null, []);
   const onLook = useCallback(() => setLooked(true), []);
 
-  const highlighted = inside && !listening && (hovered !== target || (deskOf(hovered) !== null && arrived)) && book === null ? hovered : null;
+  const highlighted = inside && !listening && target !== SOLAR && (hovered !== target || (deskOf(hovered) !== null && arrived)) && book === null ? hovered : null;
   const reading = settled && door !== null && book === null;
 
   return (
@@ -229,7 +256,11 @@ function Backdrop() {
                 atDesk={deskOf(target) !== null && arrived}
                 atFront={target === FRONT_DESK}
                 brought={brought}
+                atSolar={target === SOLAR}
+                solarHere={target === SOLAR && arrived}
+                solar={solar}
                 listening={listening}
+                skipping={skipping}
                 onWorn={onWorn}
                 onStood={onStood}
                 trip={trip}
@@ -255,7 +286,7 @@ function Backdrop() {
         </div>
       </div>
       {inside && !failed && (
-        <LibraryGuide globe={floating} here={come} onStand={!wantedHere} onCall={onCall} onDismiss={onDismiss} spot={spotOf(target)} onGo={onGuided} place={placeOf({ target, door, book, arrived, settled, desk: stageOf(brought), empty: books?.length === 0 })} away={!!listening || atBook || (book !== null && !fits)} />
+        <LibraryGuide globe={floating} here={come} onStand={!wantedHere} onCall={onCall} onDismiss={onDismiss} spot={spotOf(target)} onGo={onGuided} onWish={onWish} solar={solar} place={placeOf({ target, door, book, arrived, settled, desk: stageOf(brought), empty: books?.length === 0 })} away={!!listening || !!toHear || atBook || (book !== null && !fits)} />
       )}
       {inside && (
         <HallControls
@@ -272,7 +303,10 @@ function Backdrop() {
           onRemoved={onRemoved}
           onShelf={onShelf}
           onTablets={onTablets}
+          solar={solar}
           listening={listening}
+          toHear={toHear}
+          onSkip={onSkip}
           onListen={onListen}
           onLeave={onLeave}
           onHover={setHovered}
@@ -282,7 +316,7 @@ function Backdrop() {
           onPick={onPick}
           onPutBack={onPutBack}
           atBook={atBook}
-          open={{ ...spread, onPages: setPages, onStep, onGo, onReading: setAtBook }}
+          open={{ ...spread, onPages: setPages, onStep, onGo, onReading: setAtBook, onHear }}
         />
       )}
     </>

@@ -104,6 +104,7 @@ class HallIntent(NamedTuple):
     tokens: int
     go: str | None = None  # where they want to be taken now: a place, or BOOK
     inside: bool = False  # asks what one of the full books says, which only its pages can answer
+    wish: str | None = None  # what the solar system is to show: a key of SOLAR_WISHES
 
 
 # Measured on 27 Dec with 34 remarks for a guide and 22 others, in three languages:
@@ -116,12 +117,13 @@ HALL_KINDS = {
 }
 HALL = (
     "A walk-in library in 3D. It has cabinets of books with glass doors that open, books that can be taken out, read and marked "
-    "as favourites, listening desks with headphones and a tablet for audiobooks in three languages, a front desk where readers upload a PDF or book of their own, My Shelf for the books they brought, and a guide, Smriti, who "
-    "answers, recommends books to anyone, also to someone bored or unsure what to read, and walks readers to a cabinet or desk."
+    "as favourites, listening desks with headphones and a tablet for audiobooks in eleven languages, a model of the solar system whose planets can be moved, flown to and asked about, a front desk where readers upload a PDF or book of their own, My Shelf for the books they brought, and a guide, Smriti, who "
+    "answers, recommends books to anyone, also to someone bored or unsure what to read, and walks readers to a cabinet or desk. "
+    "Framed portraits hang beside the cabinets: Tolkien, Einstein, Tesla, Sun Tzu, Marcus Aurelius, Steve Jobs, Leonardo da Vinci and Howard Hughes."
 )
 HALL_TOPIC = (
     "Could reader_said be meant for the guide of this library? Yes for anything about the library, how to use or find "
-    "something in it, the guide and what she can do, any book, story or character, any writer, philosopher, scientist or historical figure and their ideas, what to read or listen to, uploading or adding a book or PDF, being bored or having time to spare, and reading "
+    "something in it, the guide and what she can do, any book, story or character, any writer, philosopher, scientist or historical figure and their ideas, the portraits, pictures or photo frames on the walls and the people in them, what to read or listen to, uploading or adding a book or PDF, being bored or having time to spare, and reading "
     "itself. No for matters that have nothing to do with books or this place, such as weather, sport, news, prices, sums, "
     "code, recipes or errands."
 )
@@ -139,7 +141,7 @@ INSIDE = (
 BOOK = "book"
 TAKE = (
     "Is reader_said a wish to be somewhere else in the library now? Yes when they ask to go, be taken, be brought, or be shown "
-    "a section, one book by its title, or their own books; say let's go to or let's see a section; ask to go back; agree to an offer to go in "
+    "a section, the solar system or a planet, one book by its title, or their own books; say let's go to or let's see a section; ask to go back; agree to an offer to go in "
     "assistant_said_before; say that they want to listen to an audiobook; or say that they want to upload, add or bring a book or PDF of their own. No when they ask a question to learn something: where "
     "something is, whether or how something can be done, whether a book is here, what to read. No when they only tell what "
     "they would like to read."
@@ -156,18 +158,59 @@ WHERE = {
     "biography": "The Biography cabinet: lives and autobiographies as a section.",
     "mystery": "The Mystery cabinet: detective and crime stories as a section.",
     "frontdesk": "The front desk: to bring, upload or add a book or PDF of their own.",
+    "solar": "The solar system: the model of the Sun, the Moon and the planets on its table, or to see one of them.",
     "mine": "My Shelf: the reader's own cabinet, with the books they brought themselves.",
     BOOK: "To one book they name by its title, or to the books of one author, without naming a section.",
 }
 
 
-def read_hall_intent(text: str, *, answered: str | None = None) -> HallIntent:
+BODIES = {
+    "sun": "the Sun", "mercury": "Mercury", "venus": "Venus", "earth": "the Earth", "moon": "the Moon", "mars": "Mars", "jupiter": "Jupiter or its moons",
+    "saturn": "Saturn or its rings", "uranus": "Uranus", "neptune": "Neptune",
+}
+# What can be asked of the solar system: WISHES in web/features/library3d/scenes/SolarScene/solar.ts, and "date".
+SOLAR_WISHES = {
+    **{f"near:{b}": f"To go to, see or be shown {name} from close by." for b, name in BODIES.items()},
+    "back": "To zoom out, or see all the planets again.",
+    "faster": "To make time or the planets go faster.",
+    "slower": "To make time or the planets go slower.",
+    "stop": "To stop or pause time or the planets.",
+    "go": "To let time or the planets move again.",
+    "backwards": "To let time run backwards.",
+    "transit": "To see Venus pass in front of the Sun.",
+    "star": "To see why a near star seems to shift: parallax.",
+    "today": "To see where the planets are today, or now.",
+    "date": "To see the planets on some other day they name, such as a birthday.",
+    "none": "Nothing of these: a question to learn something, or a remark about something else.",
+}
+WISHING = 0.5
+SKY = " Also yes for anything about the Sun, the Moon, planets, stars, space, eclipses, astronomers, what it is like on a planet or whether one could live there, and how people have seen the heavens."
+
+
+def _wish(answer) -> str | None:
+    """A question about Mars is no wish to see it, so a doubtful one is none."""
+    return answer.choice if answer.choice != "none" and answer.probabilities[answer.choice] >= WISHING else None
+
+
+def _wish_question() -> dict:
+    return {"type": "choice", "instructions": "The reader stands at a model of the solar system. What does reader_said ask it to do or show now?", "criteria": SOLAR_WISHES}
+
+
+def read_solar_wish(text: str) -> tuple[str | None, int]:
+    """For one who asks from elsewhere in the hall: what to show when they get there, and the tokens it took."""
+    response = _get_client().decisions.create(model="sarvam-prism", state={"reader_said": text}, questions={"wish": _wish_question()})
+    return _wish(response.answers["wish"]), response.usage.input_tokens
+
+
+def read_hall_intent(text: str, *, answered: str | None = None, solar: bool = False, seeing: str | None = None) -> HallIntent:
     """The same for a remark made in the hall, where no book is open: what it is, and
     whether it is anything a library's guide should answer."""
     if text.strip(" .,!?…।").lower() in FILLERS:
         return HallIntent("other", False, 0)
     state = {"reader_said": text, "library": HALL}
-    topic = HALL_TOPIC
+    topic = HALL_TOPIC + (SKY if solar else "")
+    if seeing in BODIES:
+        state["reader_is_looking_at"] = BODIES[seeing]
     if answered:
         state["assistant_said_before"] = answered
         topic += " A follow-up to assistant_said_before, such as why, or tell me more, is one too."
@@ -181,11 +224,15 @@ def read_hall_intent(text: str, *, answered: str | None = None) -> HallIntent:
             "inside": {"type": "noul", "instructions": INSIDE},
             "take": {"type": "noul", "instructions": TAKE},
             "where": {"type": "choice", "instructions": "Which place in the library is reader_said about, or, if they agree to go, which one was offered in assistant_said_before?", "criteria": WHERE},
+            **({"wish": _wish_question()} if solar else {}),
         },
     )
     answers = response.answers
     choice = answers["kind"]
     kind = choice.choice if choice.probabilities[choice.choice] >= SURE else "question"
+    wish = _wish(answers["wish"]) if solar else None
+    if wish and (answers["take"].noul < GOING or answers["where"].choice == "solar"):
+        return HallIntent("question", True, response.usage.input_tokens, wish=wish)
     if answers["take"].noul >= GOING:  # also when "let's go back" reads like a goodbye
         return HallIntent("question", True, response.usage.input_tokens, answers["where"].choice)
     inside = kind == "question" and answers["inside"].noul >= INSIDE_AT

@@ -33,7 +33,7 @@ Scene 3 is scene 2's lobby in full detail, not another room: `interior.py` rebui
 place, with its shelves made into genre cabinets, and the page draws it instead of the coarse one from the first frame.
 It is black and white laminate, plain colours, under a grey ceiling with black slats and lines of light. `node floor.cjs <assets>` makes
 its stone tiles and rugs once, from `granular_concrete` above.
-Its lamps are neutral white. `DIM` turns them all down or up for a bake; `balance` in `interior.json` sets the exposure without one.
+The ceiling's lines of light are peach, as the evening light on the lawn outside (`line` in `interior.py`; `line:vertex` in `looks.ts` is how they look themselves), the desk's, shelves' and tables' lamps neutral white. `DIM` turns them all down or up for a bake; `balance` in `interior.json` sets the exposure without one.
 The files are in `web/public/library/interior`; `/library` is only the address a signed-in reader has while standing in it.
 
 ```
@@ -48,8 +48,8 @@ To add, move or restyle a cabinet, edit its entry there, run the four commands a
 `node --test features/library3d/CameraController/hall.test.mjs` from `web/`, which walks every route between cabinets
 and fails if one comes within half a metre of a shelf or a wall. A new label or sign needs no bake.
 
-The plain shelf right of Mystery (`stackwall`) is baked but no longer drawn: the page puts the reader's own cabinet there, `mine` in
-`interior.json`, made of Biography's frame (`scenes/InteriorScene/ownCabinet.ts`). A bake that changes Biography changes it too.
+Right of Mystery the page puts the reader's own cabinet, `mine` in `interior.json`, made of Biography's frame
+(`scenes/InteriorScene/ownCabinet.ts`). A bake that changes Biography changes it too.
 
 The titles on the spines come from `data/books.json`, forty to a genre. The `model` job leaves that many spines plain and
 writes where they are to `spines.json`; the page prints the titles there. Changing a title needs no bake, changing how many does.

@@ -19,6 +19,7 @@ from pathlib import Path
 from sarvamai.core.api_error import ApiError
 
 import config
+from languages import LANGUAGES
 from sarvam import get_client as _get_client
 
 AUDIO_DIR = Path(__file__).resolve().parent / "data" / "audio"
@@ -26,14 +27,9 @@ AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
 STT_MODEL = "saaras:v4"
 TTS_MODEL = "bulbul:v4-flash"
+OLDER_TTS_MODEL = "bulbul:v3"
 
-# v3 short names (shubh, ishita, ...) 400 on v4-flash -- these three personas
-# are the only ones P6 needs (plan: hi-IN/mr-IN/en-IN).
-SPEAKERS = {
-    "hi-IN": "aparna_hi_customer",
-    "mr-IN": "ishita_mr_conversational",
-    "en-IN": "simran_en_customer",
-}
+SPEAKERS = {code: language.voice for code, language in LANGUAGES.items()}
 
 def transcribe(audio_bytes: bytes, *, language_code: str | None = None) -> dict:
     """Returns {"transcript", "language_code"}. REST caps at 30s; the
@@ -48,6 +44,11 @@ def transcribe(audio_bytes: bytes, *, language_code: str | None = None) -> dict:
         "transcript": response.transcript,
         "language_code": response.language_code or language_code or "hi-IN",
     }
+
+
+def model_of(speaker: str) -> str:
+    """Each of the two refuses the other's names: v3 has short ones (ishita), v4 long ones (simran_en_customer)."""
+    return TTS_MODEL if "_" in speaker else OLDER_TTS_MODEL
 
 
 def speaker_for(language_code: str) -> str:
@@ -84,7 +85,7 @@ def synthesize(conn: sqlite3.Connection, *, text: str, language_code: str) -> di
         response = _get_client().text_to_speech.convert(
             text=text,
             language_code=language_code,
-            model=TTS_MODEL,
+            model=model_of(speaker),
             speaker=speaker,
             enable_preprocessing=True,
         )
@@ -135,7 +136,7 @@ def stream(clip: sqlite3.Row) -> Iterator[bytes]:
         _get_client().text_to_speech.convert_stream(
             text=clip["text"],
             language_code=clip["language_code"],
-            model=TTS_MODEL,
+            model=model_of(clip["speaker"]),
             speaker=clip["speaker"],
             enable_preprocessing=True,
             output_audio_codec="wav",
@@ -161,18 +162,3 @@ def _keep(first: bytes, rest: Iterator[bytes], path: Path) -> Iterator[bytes]:
             pass
     finally:
         Path(part).unlink(missing_ok=True)
-
-
-def warm_not_found_cache(conn: sqlite3.Connection, texts: dict[str, str]) -> None:
-    """Pre-synthesizes the not_found refusal clip once per language at boot,
-    so the live gate path (B1) only ever hits the cache and genuinely never
-    calls Sarvam TTS on a refusal. Skipped under TTS_ENGINE=device -- the
-    live path wasn't going to call Sarvam either way, so there's nothing to
-    pre-pay for."""
-    if config.TTS_ENGINE != "sarvam":
-        return
-    for language_code, text in texts.items():
-        try:
-            synthesize(conn, text=text, language_code=language_code)
-        except ApiError as exc:  # never block boot on a warm up
-            print(f"refusal clip warm up failed for {language_code}: {exc.status_code}")

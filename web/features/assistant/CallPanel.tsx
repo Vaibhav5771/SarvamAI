@@ -8,10 +8,12 @@ import { AnswerCard } from "@/components/answer/AnswerCard";
 import { Said, TurnBack } from "@/components/answer/TurnBack";
 import { Button } from "@/components/auth/fields";
 import { indicProps } from "@/components/editorial/Editorial";
+import { MoreLanguages } from "@/components/MoreLanguages";
+import { type LanguageCode, MAIN } from "@/lib/languages";
 import { cn } from "@/lib/utils";
 
 import type { Glass, SphereState } from "./Sphere";
-import { type CallView, LANGUAGES, type Mode } from "./useCall";
+import type { CallView, Mode } from "./useCall";
 
 const Sphere = dynamic(() => import("./Sphere"), { ssr: false });
 
@@ -96,14 +98,16 @@ export function Status({ view, className, thinking = WORDS.thinking }: { view: C
   );
 }
 
-export function Languages({ view }: { view: CallView }) {
+export function Languages({ value, onChoose, className }: { /** null while they have not chosen one */ value: LanguageCode | null; onChoose: (code: LanguageCode) => void; className?: string }) {
+  const more = value !== null && !MAIN.some((l) => l.code === value);
   return (
-    <div className="flex justify-center gap-1.5" role="group" aria-label="Language to talk in">
-      {LANGUAGES.map(({ code, label, name }) => (
-        <button key={code} type="button" aria-pressed={view.lang === code} aria-label={name} onClick={() => view.setLang(code)} className={cn(pill(view.lang === code), code !== "en-IN" && "font-indic leading-indic")}>
+    <div className={cn("flex flex-wrap justify-center gap-1.5", className)} role="group" aria-label="Language to talk in">
+      {MAIN.map(({ code, label, name }) => (
+        <button key={code} type="button" aria-pressed={value === code} aria-label={name} onClick={() => onChoose(code)} className={cn(pill(value === code), code !== "en-IN" && "font-indic leading-indic")}>
           {label}
         </button>
       ))}
+      <MoreLanguages value={value} onChoose={onChoose} className={cn(pill(more), more && "leading-indic")} />
     </div>
   );
 }
@@ -201,7 +205,7 @@ export function CallPanel({ view, ...quotes }: { view: CallView } & Quotes) {
         <Status view={view} />
         <Caption view={view} className="line-clamp-2 min-h-7 text-center text-[1.0625rem] leading-relaxed" />
         <div className="flex min-h-11 flex-wrap items-center justify-center gap-3">
-          <Languages view={view} />
+          <Languages value={view.lang} onChoose={view.setLang} />
           <Controls view={view} />
         </div>
       </div>
@@ -270,7 +274,7 @@ export function CallBar({ view, onOpen }: { view: CallView; onOpen: () => void }
 export function CallWords({ view, ...quotes }: { view: CallView } & Quotes) {
   return (
     <div className="flex flex-col gap-5 px-5 py-6">
-      <Languages view={view} />
+      <Languages value={view.lang} onChoose={view.setLang} />
       <Typing view={view} />
       <Exchange view={view} {...quotes} />
     </div>

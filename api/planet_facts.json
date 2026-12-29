@@ -1,0 +1,52 @@
+{
+  "sun": {
+    "line": "A star like those in the night sky, only much nearer. More than a million Earths would fit inside it.",
+    "figures": [["Width","1,392,000 km"],["Surface","5,500 °C"],["Age","4.6 billion years"],["Its light reaches us in","8 min 20 s"]],
+    "facts": ["It holds 99.8% of all the mass in the solar system.","In its core it is about 15 million °C.","It turns faster in its middle than near its poles, as it is not solid."]
+  },
+  "mercury": {
+    "line": "The smallest planet, and the nearest to the Sun.",
+    "figures": [["From the Sun","58 million km"],["One year","88 days"],["Sunrise to sunrise","176 days"],["Width","4,880 km"],["Moons","None"],["Temperature","−180 to 430 °C"]],
+    "facts": ["From one sunrise to the next, two of its years go by.","Near its poles lies ice, in craters the Sun never shines into.","It shrank as it cooled, and its surface wrinkled into long cliffs."]
+  },
+  "venus": {
+    "line": "From the Earth it grows and shrinks to a crescent, like the Moon. Galileo saw that in 1610.",
+    "figures": [["From the Sun","108 million km"],["One year","225 days"],["Sunrise to sunrise","117 days"],["Width","12,100 km"],["Moons","None"],["Temperature","465 °C"]],
+    "facts": ["It is the hottest planet, though Mercury is nearer the Sun: its thick air keeps the heat in.","It turns the other way round, so there the Sun rises in the west.","After the Moon, it is the brightest thing in our night sky."]
+  },
+  "earth": {
+    "line": "Half of it always lies in the night. Watch the line between the two.",
+    "figures": [["From the Sun","150 million km"],["One year","365¼ days"],["Sunrise to sunrise","24 hours"],["Width","12,740 km"],["Moons","1"],["Temperature","15 °C on average"]],
+    "facts": ["It is the only place where we know there is life.","Water covers about 71% of it.","It carries us round the Sun at 30 km a second."]
+  },
+  "moon": {
+    "line": "It goes round the Earth, and always shows us the same side.",
+    "figures": [["From the Earth","384,400 km"],["One round","27.3 days"],["Sunrise to sunrise","29.5 days"],["Width","3,475 km"],["Temperature","−173 to 127 °C"]],
+    "facts": ["India’s Chandrayaan-3 was the first to land near its south pole, in August 2023.","Twelve people walked on it between 1969 and 1972.","Every year it moves almost 4 cm farther away from us."]
+  },
+  "mars": {
+    "line": "When the Earth overtakes it, it seems to go backwards in our sky.",
+    "figures": [["From the Sun","228 million km"],["One year","687 days"],["Sunrise to sunrise","24 h 40 min"],["Width","6,780 km"],["Moons","2"],["Temperature","−63 °C on average"]],
+    "facts": ["Its red is rust: there is iron in its dust.","Its volcano Olympus Mons is about 22 km high, two and a half times Mount Everest.","India’s Mangalyaan reached it in 2014, on the country’s first try."]
+  },
+  "jupiter": {
+    "line": "The largest of them all. The four moons beside it are those Galileo found in 1610.",
+    "figures": [["From the Sun","778 million km"],["One year","11.9 years"],["One turn","9 h 56 min"],["Width","143,000 km"],["Moons","At least 95"],["Temperature","−110 °C at the clouds"]],
+    "facts": ["It is more than twice as heavy as all the other planets together.","Its Great Red Spot is a storm wider than the Earth, seen for more than 150 years.","Eleven Earths side by side would just span it."]
+  },
+  "saturn": {
+    "line": "Its rings are countless pieces of ice, with a little rock.",
+    "figures": [["From the Sun","1.4 billion km"],["One year","29.4 years"],["One turn","10½ hours"],["Width","120,500 km"],["Moons","At least 270"],["Temperature","−140 °C at the clouds"]],
+    "facts": ["It is lighter than water: in a bath large enough, it would float.","Its rings reach 280,000 km across, but are mostly only some 10 metres thick.","On its moon Titan it rains, and there are lakes, but of methane instead of water."]
+  },
+  "uranus": {
+    "line": "It lies on its side, as if it were rolling along.",
+    "figures": [["From the Sun","2.9 billion km"],["One year","84 years"],["One turn","17 h 14 min"],["Width","51,100 km"],["Moons","At least 28"],["Temperature","−195 °C at the clouds"]],
+    "facts": ["At its poles the Sun shines for about 42 years, and then it is dark for 42.","William Herschel found it in 1781, the first planet discovered with a telescope.","It has rings too, so dark and thin that nobody saw them until 1977."]
+  },
+  "neptune": {
+    "line": "The farthest of the eight. It was found in 1846, just where the sums said it would be.",
+    "figures": [["From the Sun","4.5 billion km"],["One year","165 years"],["One turn","16 h 6 min"],["Width","49,500 km"],["Moons","At least 16"],["Temperature","−200 °C at the clouds"]],
+    "facts": ["Since it was found it has gone round the Sun just once: it was back in 2011.","Its winds are the fastest of all, up to about 2,000 km an hour.","Only one spacecraft has ever been there: Voyager 2, in 1989."]
+  }
+}

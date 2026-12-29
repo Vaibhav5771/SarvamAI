@@ -27,3 +27,7 @@ api/audio_cache/
 # Editor / OS
 .DS_Store
 Thumbs.db
+
+# Only for the owner: the demo account and the texts for the submission form
+docs/demo-account.md
+docs/submission.md

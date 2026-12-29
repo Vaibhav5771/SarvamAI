@@ -67,7 +67,7 @@ moment the file is trimmed — which is what decision 10 exists to beat.
 | 4 | Core loop | **Conversation with the book** |
 | 5 | Dynamic | **Two-way — it answers, then makes you apply the idea** |
 | 6 | Interface | **A hands-free call: tap once, then just talk, and speak over it to interrupt** (26 Dec, replaces push-to-talk, half-duplex) |
-| 7 | Languages | **Hindi, Marathi, English tuned; all 11 behind a picker** |
+| 7 | Languages | **Hindi, Marathi, English tuned; all 11 behind a picker.** Built 29 Dec: three buttons and eight under "More", for Smriti, the reading panel, audiobooks and the sign-up form |
 | 8 | Frontend | **React + Tailwind v4 + shadcn, built around KokonutUI `page-flip`** |
 | 9 | Backend | **Next.js frontend + separate Python FastAPI service** |
 | 10 | Citations | **True source page where one exists; display pagination separate** |
@@ -213,7 +213,8 @@ or about ₹22). A PDF with text is read on our own server for nothing, up to 60
   persistent disk. The spaced re-ask replays the same turn-back, so it costs ₹0.
 - **Never send citation or page text to TTS.** Citations are read, not spoken. *Audiobooks are the one
   exception (27 Dec, the user's decision), under their own rules, below.*
-- Pre-synthesise the refusal clip once per language. Same sentence every time.
+- The refusal is the same sentence every time, so it is paid for once per language, when it is first heard. Nothing is made
+  in advance: only a language somebody chose may cost anything (29 Dec, the user's rule).
 - **Build on `TTS_ENGINE=device`** in development and flip to `sarvam` only to check
   voice quality. Saves ~₹50 across ~40 dev turns: half the credit.
 - **Device TTS again as the 402/429 fallback**, so the demo degrades to a robotic
@@ -223,6 +224,9 @@ or about ₹22). A PDF with text is read on our own server for nothing, up to 60
   Chrome installs, so decision 7 breaks outright; and shipping it would reproduce
   ReadHelp.ai's single named weakness on the exact axis we lead with. Call
   `speechSynthesis.getVoices()` at runtime and degrade mr-IN → hi-IN → en-IN.
+- **Every voice is a woman's** (29 Dec, the user's rule): Smriti, the narrators and the device voice. Browsers don't say which
+  voice is a woman's, so `web/lib/deviceSpeech.ts` goes by name, and stays silent where it finds only men. The one exception is
+  LibriVox's recordings, which are read by volunteers, men and women.
 - **`reasoning_effort=None`** — reasoning bills as *output* at ₹25/1M. Cheaper,
   faster, and it dodges the `content=None` bug. Three wins, one flag.
 - **Stable prefix first** in the prompt so caching can hit ₹0.25 instead of ₹10.
@@ -241,6 +245,10 @@ A page read out costs about ₹4, its translation about ₹0.01, and all four bo
   when the player fetches it, some 12 seconds ahead. The first is short, so the voice starts within a few seconds.
 - **The listener is asked before every new page.** A clip once made is kept and is free for everybody.
 - **Only the author's words are read out**: no introductions, footnotes or bracketed remarks by an editor (half of The Art of War).
+- **Free recordings come first** (29 Dec). 92 of the 105 books have been read out whole, in English, by LibriVox's volunteers
+  (`api/recordings.json`). archive.org sends the sound, so it costs no credits, no disk and none of the server's traffic. The tablet starts with
+  the recording wherever there is one, and Sarvam's voice is a choice beside it. Keeping all of it in Sarvam's voice was worked out and
+  rejected: about ₹2.5 lakh, 1,640 hours and 260 GB. A recording's parts are not our pages, so it never moves the bookmark.
 - **A daily limit on new narration**, for all listeners together: `NARRATION_DAILY_CHARS`, 10,000 characters or about ₹28.
   Past it, what was made before still plays. The ledger has it as `audiobook`.
 
@@ -248,6 +256,21 @@ A question asked while listening goes through the same gate as any other, with t
 "What does he mean by that?" scored 0.38 there and was refused, as no excerpt can be said to answer it. So a second Prism question asks whether
 it is about that passage (0.44 and up against 0.17 and under for off-topic ones; threshold 0.3). What passes only that must quote the book, or is
 refused. Questions about other books are refused too.
+
+### Languages (29 Dec)
+
+Sarvam hears and translates 23 languages, but answers (105B) and speaks (Bulbul) in 11, so the app has those 11. `api/languages.py` and
+`web/lib/languages.ts` list them, and a test compares the two. Smriti's fixed lines in the eight newer ones are in `api/words/`. They were
+written and reviewed by a model: no native speaker has read them yet.
+
+- **The preferred language** is in the reader's Clerk account (`unsafeMetadata.language`), where the sign-up form puts it too. Every later
+  choice, wherever it is made, replaces it. Who has none is asked by Smriti in the hall before anything else, and English is spoken until they choose.
+- **Guests are asked every time**, on each login and each reload. They share one account, so nothing is saved to it.
+- **Bulbul v4 has no woman's voice in Punjabi**, so Smriti speaks it with v3's `ishita`. The narrators of Punjabi, Bengali and Malayalam
+  are of v3 too, as v4 has no second woman there who is clearly one. v3 costs ₹30 for 10,000 characters instead of ₹20.
+- **Odia is `od-IN` everywhere but in Saaras' live service**, which calls it `or-IN`.
+- Asked live about Meditations, two fair questions and one about cricket in each of the eight: all eight cricket questions were refused, and so were
+  two of the sixteen fair ones (one in Odia, one in Tamil).
 
 ### The hall's guide (27 Dec)
 
@@ -258,11 +281,18 @@ In the hall no book is open, so nothing can be quoted, and the rules above can't
 - **A wish to go somewhere** ("take me to Mystery"): a fixed line and a walk, without the LLM. Asked for a book, the LLM names it and code finds its cabinet.
 - **What Meditations, Walden, The Art of War or The Prince says about something**: a fixed line that sends the reader to the page, where the
   answer comes with its quote. The LLM once made up what Meditations says about anger.
-- **The rest** goes to the LLM with the hall's facts and all 320 titles, each with its cabinet, as a cacheable prefix. Code checks every title it says is here,
+- **The rest** goes to the LLM with the hall's facts and all 105 titles, each with its cabinet, as a cacheable prefix. Code checks every title it says is here,
   and its cabinet: a wrong one is tried once more, and then not said. Anything beyond the library's records is marked as general knowledge. That mark is the
   model's own word, so it is a help and no proof.
 
 Introductions of places are fixed lines, so each is paid for once per language: about ₹4 for all of them. A spoken question costs about ₹0.80, nearly all voice.
+
+### The solar system (29 Dec)
+
+At its table a remark can be a wish for the model, and one more question in the same Prism request finds out which of 20 it is. Measured that day with 44 remarks in
+English, Hindi and Marathi: 42 right. A wish gets a fixed line in the reader's language, so each is paid for once; only a date goes to `sarvam-105b-conversations`, to be
+read out of the remark. Questions about the sky are answered there from general knowledge, and say so. The new lines in the eight newer languages were written by a model, like
+the others: no native speaker has read them.
 
 ### Rate limits (Pay-as-you-go)
 
@@ -302,6 +332,7 @@ POST /books/{id}/talk   {text, lang, at_page, selected_text?, mode?, turn_id?, l
 GET  /hall/places?lang=                        → {place: {line, short, audio_url}}
 POST /hall/talk         {text, lang, at, earlier?: [question, answer]}
                         → {kind: guide, line, go, general, audio_url} | the last two kinds of /talk
+GET  /books/{id}/recording                    → [{title, seconds, url}] on archive.org, or 404
 GET  /books/{id}/narration/{page}?lang=        → {page_no, n_pages, prev, next, next_saved,
                                                    clips: [{audio_url, chars, saved}]}
 GET  /audio/{hash}      → WAV, made on the first request and kept
@@ -341,7 +372,9 @@ audio      hash PK, text, speaker, language_code, path, created_at
 usage_log  id, service, units, unit_type, est_paise, turn_id, ts
 ```
 
-Gutenberg seeds have `owner_user_id = NULL` and are readable by everyone. Uploads are
+Gutenberg seeds have `owner_user_id = NULL` and are readable by everyone. Beyond the first four they come from `api/library_books.json`, 101 of the
+hall's 105 titles (no other title stands on a shelf), imported one by one in the background after a start; a book is made searchable by its first question, about ₹0.50. They must be free in the US **and** in
+India: author, translator and editor all died before 1966 (`tools/library-books/make.py`). Uploads are
 owned: `auth.readable_book` stands before every `/books/{id}/…` route and answers 404 to anybody else, and `/listen` asks the same. The PDF itself
 is never stored. A title or author Smriti suggests is only kept if it stands in the file. `turns` and `memory` are always user-scoped — never return another user's rows.
 
@@ -481,7 +514,7 @@ differentiation; the second is what keeps it credible on camera.
 7. Record 5 seconds of Hindi → `transcript` non-empty, `language_code` detected.
 8. Full voice round trip under ~6 seconds from release to first audio.
 9. Ask the same question twice → **exactly one TTS charge** in `usage_log`.
-10. Force a 402 → the answer still speaks via the device voice, and a machine with no `mr-IN` falls back to hi-IN rather than failing silently.
+10. Force a 402 → the answer still speaks via the device voice, and a machine with no `mr-IN` falls back to hi-IN rather than failing silently (silent only where the device has nothing but men's voices).
 11. Answer a turn-back question wrong on purpose → Prism score drops, memory list does not record it as understood.
 12. Sign in as a second user → none of the first user's turns or memory are visible.
 13. Reopen the book → `/due` returns the question you got wrong, with no new TTS charge.

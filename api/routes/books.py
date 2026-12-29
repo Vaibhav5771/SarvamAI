@@ -1,6 +1,8 @@
+import gzip
+import json
 import sqlite3
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, UploadFile
 
 import uploads
 from auth import get_current_user_id, readable_book
@@ -8,6 +10,7 @@ from book_form import GENRES
 from books_repo import get_pages, known_as, list_books
 from deps import can_spend, get_db
 from ingest.pdf import Unreadable, open_pdf
+from library import RECORDINGS
 from narration import begins
 from progress_repo import get_progress, list_progress, save_progress
 
@@ -29,11 +32,13 @@ def books_shelf(
             "title": b["title"],
             "source": b["source"],
             "n_pages": b["n_pages"],
-            "begins": begins(known_as(b)),
+            "begins": begins(b),
             "progress": progress.get(b["id"]),
             "own": b["owner_user_id"] is not None,
             "author": b["author"],
             "genre": b["genre"],
+            "edition": b["edition"],
+            "recorded": known_as(b) in RECORDINGS,
             "about": b["about"],
             "on_shelf": bool(b["on_shelf"]),
             "audiobook": b["owner_user_id"] is None or bool(b["audiobook"]),
@@ -49,6 +54,16 @@ def read_progress(
     db: sqlite3.Connection = Depends(get_db),
 ):
     return get_progress(db, user_id=user_id, book_id=book_id)
+
+
+@router.get("/{book_id}/recording")
+def recording(book: dict = Depends(readable_book)):
+    """The whole book read out by LibriVox's volunteers -> [{title, seconds, url}]. The sound comes from archive.org,
+    never through here. Its parts are the readers' own, not our pages."""
+    parts = RECORDINGS.get(known_as(book))
+    if not parts:
+        raise HTTPException(status_code=404, detail="no recording")
+    return [{"title": title, "seconds": seconds, "url": url} for title, seconds, url in parts]
 
 
 @router.put("/{book_id}/progress")
@@ -169,9 +184,15 @@ def remove_book(
 
 @router.get("/{book_id}/pages", dependencies=[Depends(readable_book)])
 def book_pages(
+    request: Request,
     book_id: int,
     from_: int = Query(1, alias="from"),
     to: int = Query(50),
     db: sqlite3.Connection = Depends(get_db),
 ):
-    return get_pages(db, book_id, from_, to)
+    """A whole book goes out at once, and the server's free traffic is 1 GB a month: so it is sent small."""
+    pages = get_pages(db, book_id, from_, to)
+    if len(pages) < 50 or "gzip" not in request.headers.get("accept-encoding", ""):
+        return pages
+    body = gzip.compress(json.dumps(pages, ensure_ascii=False).encode(), 6)
+    return Response(body, media_type="application/json", headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})

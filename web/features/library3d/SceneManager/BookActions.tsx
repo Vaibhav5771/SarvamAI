@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Heart } from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Headphones, Heart } from "lucide-react";
 import type { ReactNode } from "react";
 
 import HoldButton from "@/components/kokonutui/hold-button";
@@ -21,6 +21,8 @@ type Props = {
   back: boolean;
   on: boolean;
   onRead: () => void;
+  /** only for a book that can be heard: takes it to the tablets */
+  onHear?: () => void;
   onStep: (way: 1 | -1) => void;
   onMark: (marks: Marks) => void;
   onClose: () => void;
@@ -29,7 +31,7 @@ type Props = {
 };
 
 /** What a reader can do with the book in their hands, kept to the edge of the picture. */
-export function BookActions({ readable, marks, failed, back, on, onRead, onStep, onMark, onClose, onRemove }: Props) {
+export function BookActions({ readable, marks, failed, back, on, onRead, onHear, onStep, onMark, onClose, onRemove }: Props) {
   const label = (text: ReactNode) => <span className="max-md:sr-only">{text}</span>;
   return (
     <div className="flex animate-in flex-col items-center gap-1 delay-[2200ms] duration-700 fill-mode-both fade-in-0 motion-reduce:animate-none motion-reduce:delay-0 md:absolute md:top-1/2 md:right-[max(1rem,2.5vw)] md:-translate-y-1/2 md:items-start">
@@ -46,6 +48,12 @@ export function BookActions({ readable, marks, failed, back, on, onRead, onStep,
           <button type="button" onClick={onRead} title="Read Book" className={QUIET}>
             <BookOpen aria-hidden className="size-4" />
             {label("Read Book")}
+          </button>
+        )}
+        {onHear && (
+          <button type="button" onClick={onHear} title="Listen as Audiobook" className={QUIET}>
+            <Headphones aria-hidden className="size-4" />
+            {label("Listen as Audiobook")}
           </button>
         )}
         <button type="button" disabled={!marks} aria-pressed={!!marks?.favourite} title={marks?.favourite ? "A favourite" : "Mark as Favourite"} onClick={() => marks && onMark({ ...marks, favourite: !marks.favourite })} className={QUIET}>

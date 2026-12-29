@@ -51,6 +51,7 @@ export function hallLooks(t: InteriorTextures): Record<string, THREE.Material> {
     "fabric:vertex": make({ color: [0.075, 0.076, 0.08], roughness: 0.95, light: "vertex" }),
     "books:vertex": make({ color: "white", roughness: 0.75, light: "vertex" }), // their colour is baked in
     "lamp:vertex": lampMaterial(),
+    "line:vertex": lampMaterial(1.65, 1.18, 0.95), // the ceiling's lines of light: peach, as the evening light on the lawn outside
   };
 }
 
@@ -146,9 +147,10 @@ export function signMaterial(r: number, g: number, b: number) {
   return m;
 }
 
-export function lampMaterial() {
+/** A lamp's shining face, in the bake's neutral white unless told otherwise. */
+export function lampMaterial(r = 2.1, g = 2, b = 1.86) {
   const lamp = new THREE.MeshBasicMaterial();
-  lamp.color.setRGB(2.1, 2, 1.86); // the bake's neutral white
+  lamp.color.setRGB(r, g, b);
   return lamp;
 }
 

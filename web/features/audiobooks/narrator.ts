@@ -1,7 +1,9 @@
 import { wholeWav } from "../assistant/wav.ts";
+import type { Part } from "./recordings.ts";
 import { type Clip, isTime, lengths, locate, startOf, sum } from "./timeline.ts";
+import { player } from "./unlock.ts";
 
-export type Page = { page_no: number; n_pages: number; clips: Clip[]; prev: number | null; next: number | null; /** can be heard without anything new being made */ next_saved: boolean };
+export type Page = { page_no: number; n_pages: number; clips: Clip[]; prev: number | null; next: number | null; /** can be heard without anything new being made */ next_saved: boolean; /** the name of this part, when it is one of a whole recording: `page_no` and `n_pages` then count parts */ part?: string };
 export type Trouble = "allowance" | "credit" | "off" | "lost";
 export type Listening = {
   /** `loading`: the voice is on its way; `ended`: the page is read out */
@@ -28,6 +30,9 @@ async function refusal(res: Response): Promise<Refused> {
   return new Refused(why?.detail === "allowance" ? "allowance" : res.status === 402 ? "credit" : res.status === 503 ? "off" : "lost");
 }
 
+const EARLY = 45; // seconds before the end of a part, the next one is fetched: archive.org can take several to begin
+const isAway = (address: string) => address.startsWith("https://"); // a recording's; our own begin with /audio
+
 /** Reads one page out at a time and never goes on to the next by itself: every new page costs money, so the listener
     is asked. A clip is fetched, and so made, shortly before it is needed. Not React: the page only draws what it is told. */
 export class Narrator {
@@ -38,7 +43,9 @@ export class Narrator {
   private clip = 0;
   private wants = false; // sound, as soon as there is some
   private visit = 0; // counts what was asked for, so what comes late can't play
-  private asked: { book: number; page: number; lang: string } | null = null;
+  private asked: { book: number; page: number; lang: string; /** of a recording */ parts?: () => Promise<Part[]> } | null = null;
+  private after: string | null = null; // the address of the next part, until it is on its way
+  private early: HTMLAudioElement | null = null; // it goes into the browser's cache through this one, and is never heard from it
   private rate = 1;
   private volume = 1;
 
@@ -63,10 +70,15 @@ export class Narrator {
     return lengths(this.view.page?.clips ?? [], this.asked?.lang ?? "");
   }
 
+  /** What was asked for last, also while it is on its way. */
+  get reading() {
+    return this.asked && { page: this.asked.page, lang: this.asked.lang, recorded: !!this.asked.parts };
+  }
+
   /** Called from a tap, so the browser lets it sound later, once the voice is here. */
   private wake() {
     if (this.audio) return this.audio;
-    const a = (this.audio = new Audio());
+    const a = (this.audio = player());
     a.preload = "auto";
     a.ontimeupdate = () => this.heard();
     a.onended = () => this.over();
@@ -82,7 +94,8 @@ export class Narrator {
     this.wants = true;
     this.clip = 0;
     this.asked = { book, page, lang };
-    this.tell({ status: "loading", at: 0, trouble: null });
+    // A part of a recording is no page of ours, so its number must not be taken for one meanwhile.
+    this.tell({ status: "loading", at: 0, trouble: null, ...(this.view.page?.part !== undefined && { page: null }) });
     try {
       const res = await this.fetch(`/books/${book}/narration/${page}?lang=${lang}`);
       if (!res.ok) throw await refusal(res);
@@ -91,6 +104,30 @@ export class Narrator {
       this.asked.page = got.page_no;
       this.tell({ page: got, total: sum(lengths(got.clips, lang)) });
       await this.cue(0, 0);
+    } catch (e) {
+      if (visit === this.visit) this.fail(e);
+    }
+  }
+
+  /** Play part `n` of a whole recording, from `at` seconds into it. */
+  async openRecording(book: number, parts: () => Promise<Part[]>, n: number | ((parts: Part[]) => number), at = 0) {
+    const visit = ++this.visit;
+    this.wake().pause();
+    this.forget();
+    this.wants = true;
+    this.clip = 0;
+    this.asked = { book, page: typeof n === "number" ? n : 1, lang: "en-IN", parts };
+    this.tell({ status: "loading", page: null, at: 0, trouble: null });
+    try {
+      const all = await parts();
+      if (visit !== this.visit) return;
+      const no = Math.min(Math.max(1, typeof n === "number" ? n : n(all)), all.length);
+      const { title, seconds, url } = all[no - 1];
+      const page: Page = { page_no: no, n_pages: all.length, clips: [{ audio_url: url, chars: 0, saved: true, seconds }], prev: no > 1 ? no - 1 : null, next: no < all.length ? no + 1 : null, next_saved: true, part: title };
+      this.asked.page = no;
+      this.after = all[no]?.url ?? null;
+      this.tell({ page, total: seconds });
+      await this.cue(0, at < seconds - 1 ? at : 0);
     } catch (e) {
       if (visit === this.visit) this.fail(e);
     }
@@ -105,6 +142,7 @@ export class Narrator {
   /** The sound of a clip. What was asked for is always waited for to the end, even after leaving: it is paid for,
       and only a whole one is kept. */
   private sound(clip: Clip): Promise<string> {
+    if (isAway(clip.audio_url)) return Promise.resolve(clip.audio_url); // the player fetches it bit by bit, as it plays
     let sound = this.sounds.get(clip.audio_url);
     if (!sound) {
       sound = (async () => {
@@ -164,6 +202,12 @@ export class Narrator {
     if (!page || !audio || status !== "playing") return;
     const times = this.times;
     this.tell({ at: startOf(times, this.clip) + audio.currentTime, total: sum(times) });
+    if (this.after && this.view.total - this.view.at < EARLY) {
+      this.early = new Audio();
+      this.early.preload = "auto";
+      this.early.src = this.after;
+      this.after = null;
+    }
     const next = page.clips[this.clip + 1];
     if (next && isTime(times[this.clip] - audio.currentTime, this.rate)) void this.sound(next).catch(() => {}); // if it fails, it fails when its turn comes
   }
@@ -191,7 +235,11 @@ export class Narrator {
     const { page, at } = this.view;
     this.wants = true;
     this.tell({ trouble: null });
-    if (!page && this.asked) return void this.open(this.asked.book, this.asked.page, this.asked.lang);
+    if (!page && this.asked) {
+      const { book, page: no, lang, parts } = this.asked;
+      return void (parts ? this.openRecording(book, parts, no) : this.open(book, no, lang));
+    }
+    if (this.audio?.error) this.audio.load(); // or it would refuse the same address again
     const { clip, offset } = locate(this.times, at);
     void this.cue(clip, offset);
   }
@@ -231,6 +279,9 @@ export class Narrator {
 
   /** Sound is large, and the server keeps it: only this page's stays in memory. */
   private forget() {
+    this.after = null;
+    this.early?.removeAttribute("src");
+    this.early = null;
     this.sounds.clear();
     this.files.forEach((f) => URL.revokeObjectURL(f));
     this.files = [];

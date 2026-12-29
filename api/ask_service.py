@@ -17,6 +17,7 @@ from books_repo import get_book, get_pages_by_numbers
 from cost import log_usage
 from embed import embed_query
 from embed_service import ensure_book_embedded
+from languages import words
 from gate import check_groundedness, is_about_passage, is_grounded
 from retrieve import retrieve_top_k
 from textutil import truncate_at_sentence
@@ -31,11 +32,13 @@ NOT_FOUND_ANSWERS = {
     "en-IN": NOT_FOUND_ANSWER,
     "hi-IN": "यह बात मुझे इस किताब में नहीं मिली।",
     "mr-IN": "हे मला या पुस्तकात सापडले नाही.",
+    **words("not_found"),
 }
 PARSE_FAILURE_ANSWERS = {
     "en-IN": PARSE_FAILURE_ANSWER,
     "hi-IN": "जवाब बनाने में गड़बड़ हुई। कृपया फिर से पूछिए।",
     "mr-IN": "उत्तर तयार करताना अडचण आली. कृपया पुन्हा विचारा.",
+    **words("parse_failure"),
 }
 
 
@@ -62,7 +65,7 @@ def handle_ask(
     mode = normalize_mode(mode)
     whole = whole and not selected_text  # a chosen passage is a topic
     book = get_book(conn, book_id)
-    author = book["author"] if book["owner_user_id"] else None
+    author = book["author"]  # none for the first four: personas.py knows more of them
     turn_id = create_turn(
         conn,
         user_id=user_id,

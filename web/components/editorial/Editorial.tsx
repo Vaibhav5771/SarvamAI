@@ -1,4 +1,5 @@
 import type { Grounding } from "@/components/answer/AnswerCard";
+import { scriptOf } from "@/lib/languages";
 import { cn } from "@/lib/utils";
 
 /* Editorial primitives shared by the auth pages and the hall: the wordmark,
@@ -82,10 +83,9 @@ export function UnderstoodChip({ count }: { count?: number }) {
   );
 }
 
-/** Devanagari text gets the Indic face and leading. Language isn't
- *  persisted, so Marathi is labelled hi too; Hindi voices read it fine. */
-export const hasDevanagari = (s: string) => /[\u0900-\u097F]/.test(s);
-
+/** Text in an Indian script gets the Indic face and leading, and its language by its letters. Marathi is
+ *  labelled hi, as they share a script; Hindi voices read it fine. */
 export function indicProps(s: string) {
-  return hasDevanagari(s) ? { lang: "hi", className: "font-indic leading-indic" } : { className: "" };
+  const lang = scriptOf(s);
+  return lang ? { lang, className: "font-indic leading-indic" } : { className: "" };
 }

@@ -47,6 +47,7 @@ MATS = {
     "hem":     (None, (.352, .332, .301), 1, .95, 0),              # its plain ground, round the edge
     "fabric":  (None, (.075, .076, .080), 1, .95, 0),
     "lamp":    (None, (1.0, .96, .90), 1, .5, 0),
+    "line":    (None, (1.0, .75, .62), 1, .5, 0),                  # the ceiling's lines of light: peach, as the evening light on the lawn outside
     "books":   (None, (1, 1, 1), 1, .7, 0),
     "lawn":    ("leafy_grass", (.42, .52, .27), 2.0, 1, 0),
 }
@@ -64,7 +65,7 @@ for name, (tex, tint, tile, rough, metal) in MATS.items():
         L.new(t.outputs[0], mx.inputs[6]); mx.inputs[7].default_value = (*tint, 1); L.new(mx.outputs[2], b.inputs["Base Color"])
     if name in ("books", "accent"):
         v = N.new("ShaderNodeVertexColor"); v.layer_name = "Albedo"; L.new(v.outputs[0], b.inputs["Base Color"])
-    if name == "lamp":
+    if name in ("lamp", "line"):
         b.inputs["Emission Color"].default_value = (*tint, 1); b.inputs["Emission Strength"].default_value = 5
 
 # ------------------------------------------------------------------ geometry
@@ -80,11 +81,12 @@ class Part:
              "T": [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], "D": [(x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0)]}
         for f in faces: s.quad(a[f], mat, dens, col)
 
-LAMPS = []                                                         # (x, y, z, width, depth, watts, turn)
+LAMPS = []                                                         # (at, turn, (x, y, z), width, depth, watts, colour)
 NEUTRAL, LAMP_E = (1, .93, .84), 1.5
+PEACH, PEACH_E = MATS["line"][1], 1.22                             # the ceiling's; peach looks darker than white, so it gets more watts
 DIM = env("DIM", .55)                                              # white light and white walls: the lamps need less than exterior.py's
 R = D["room"]; (X0, X1), (Y0, Y1), FZ, CZ = R["x"], (-R["z"][1], -R["z"][0]), R["floor"], R["ceiling"]
-room, trim, stacks = Part("Room", True), Part("RoomTrim", False), Part("RoomBooks", False)
+room, trim = Part("Room", True), Part("RoomTrim", False)
 
 def rgb(h): return tuple(((int(h[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 for i in (1, 3, 5))
 PAPER = (.62, .54, .40)
@@ -140,13 +142,13 @@ def cabinet(gn, seed):
     case.box("metal", -h2 + t, h2 - t, f - .03, k, top, H - .02, "FTD", 2); case.box("white", -h2 + t, h2 - t, f - .012, k, H - .02, H, "FT", 2)   # the sign's panel
     n, bays = gn["shelves"], gn["bays"]; step = (top - base) / n; bw = (W - 2 * t) / bays
     # most of the readable spines stand where the eye rests, the rest are spread over the other shelves
-    near = [math.exp(-((base + (i + .5) * step - 1.5) / .9) ** 2) for i in range(n)]; todo, SPINES[gn["id"]] = len(NAMES[gn["id"]]), []
+    near = [math.exp(-((base + (i + .5) * step - 1.5) / .9) ** 2) for i in range(n)]; todo, SPINES[gn["id"]] = max(40, len(NAMES[gn["id"]])), []
     for i in range(n):
         z = base + i * step
         if i: inner.box("white", -h2 + t, h2 - t, f + .012, k - .03, z - .028, z, "FTD")
         up = z + step - (.028 if i < n - 1 else 0)
         inner.box("lamp", -h2 + t + .02, h2 - t - .02, f + .03, f + .042, up - .008, up - .001, "FKD")                         # light strip under the shelf above
-        LAMPS.append((at, turn, (0, f + .036, FZ + up - .012), W - .2, .012, env("LED", 2.6)))
+        LAMPS.append((at, turn, (0, f + .036, FZ + up - .012), W - .2, .012, env("LED", 2.6), NEUTRAL))
         for j in range(bays):
             left = todo - len(SPINES[gn["id"]]); share = near[i] / (sum(near[i:]) * bays - near[i] * j)
             SPINES[gn["id"]] += fill(books, r, -h2 + t + j * bw + (.016 if j else 0), -h2 + t + (j + 1) * bw - (.016 if j < bays - 1 else 0), k - .035, z, up - z, [rgb(c) for c in gn["books"]], named=math.ceil(left * share))
@@ -186,18 +188,8 @@ def rug(x0, x1, y0, y1):
 rug(-1.665, 1.665, 1.6, 8.43)
 for t_ in D["tables"]: y = -sum(t_["z"]) / 2; rug(X1 - .12 - 2.33, X1 - .12, y - 1.415, y + 1.415)
 
-# --- the far wall: white panel and desk in the middle, cabinets to both sides, and plain shelves where the room runs on
-def stackwall(x0, x1, y, z0, z1, seed):
-    room.quad([(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], "white", .6); r = random.Random(seed); n = round((x1 - x0) / 1.15); step = .44; z = z0 + .1
-    tones = [rgb(c) for gn in D["genres"] for c in gn["books"]]
-    trim.box("white", x0, x1, y - .34, y, z0, z, "FT")
-    while z + step < z1 + .02:
-        trim.box("white", x0, x1, y - .34, y, z + step - .03, z + step, "FTD")
-        for j in range(n): fill(stacks, r, x0 + j * (x1 - x0) / n + .02, x0 + (j + 1) * (x1 - x0) / n - .02, y, z, step - .03, tones, False)
-        z += step
-    for j in range(n + 1): x = x0 + j * (x1 - x0) / n; trim.box("white", x - .025, x + .025, y - .36, y, z0, z, "FLR")
+# --- the far wall: white panel and desk in the middle, cabinets to both sides with a portrait's width of wall by each
 room.quad([(X0, Y1, FZ), (X1, Y1, FZ), (X1, Y1, CZ), (X0, Y1, CZ)], "plaster", 1)
-stackwall(max(g["at"][0] + g["width"] / 2 for g in D["genres"]) + .02, X1 - .1, Y1 - .02, FZ, CZ - .15, 6)
 DX, (DB, DF) = D["desk"]["x"][1], [-z for z in D["desk"]["z"]]
 room.box("black", -DX, DX, DF, DB, FZ, 1.55, "FLRKT", 1.6); trim.box("lamp", -DX + .1, DX - .1, DF - .01, DF, 1.42, 1.46, "F")
 
@@ -206,8 +198,8 @@ for k in range(3, 39, 7):
     x = X0 + GAP * k
     for y in (.9, 4.6, 8.3):
         # only the underside shines, in a black housing: from anywhere below it is a plain rectangle with sharp corners
-        trim.box("lamp", x - .05, x + .05, y, y + 3.3, CZ - SLAT, CZ, "D"); trim.box("black", x - .05, x + .05, y, y + 3.3, CZ - SLAT, CZ, "FLRK")
-        LAMPS.append(((x, y + 1.65), 0, (0, 0, CZ - SLAT - .01), .1, 3.3, 71 * LAMP_E))
+        trim.box("line", x - .05, x + .05, y, y + 3.3, CZ - SLAT, CZ, "D"); trim.box("black", x - .05, x + .05, y, y + 3.3, CZ - SLAT, CZ, "FLRK")
+        LAMPS.append(((x, y + 1.65), 0, (0, 0, CZ - SLAT - .01), .1, 3.3, 71 * LAMP_E * PEACH_E, PEACH))
 
 # --- reading tables along the right-hand wall, where the lobby stood empty
 s = 1
@@ -216,7 +208,7 @@ for t_ in D["tables"]:
         cx = t_["x"][1] - .42; room.box("black", cx - .42, cx + .42, y - 1.1, y + 1.1, FZ + .71, FZ + .75, "FLRTK", 1.4)
         for dy in (-.95, .95): trim.box("metal", cx - .36, cx + .36, y + dy - .025, y + dy + .025, FZ, FZ + .71, "FLRK")
         trim.box("metal", cx - .012, cx + .012, y - .012, y + .012, FZ + .75, FZ + 1.12, "FLRK")
-        trim.box("metal", cx - .07, cx + .07, y - .45, y + .45, FZ + 1.12, FZ + 1.17, "FLRTK"); trim.box("lamp", cx - .06, cx + .06, y - .44, y + .44, FZ + 1.11, FZ + 1.12, "FD"); LAMPS.append(((cx, y), 0, (0, 0, FZ + 1.1), .1, .85, 9))
+        trim.box("metal", cx - .07, cx + .07, y - .45, y + .45, FZ + 1.12, FZ + 1.17, "FLRTK"); trim.box("lamp", cx - .06, cx + .06, y - .44, y + .44, FZ + 1.11, FZ + 1.12, "FD"); LAMPS.append(((cx, y), 0, (0, 0, FZ + 1.1), .1, .85, 9, NEUTRAL))
         for dy in (-.55, .55):
             x, q, o = cx - s * .66, y + dy, -s; trim.box("fabric", x - .22, x + .22, q - .22, q + .22, FZ + .43, FZ + .48, "FLRTK"); trim.box("black", *sorted((x + o * .2, x + o * .23)), q - .21, q + .21, FZ + .56, FZ + .82, "FLRTKD")
             for ax in (-.19, .19):
@@ -274,7 +266,7 @@ def pack(parts, size):
     for p in parts: n = len(p.q) * 8; O[p.name].data.uv_layers.new(name="Light").data.foreach_set("uv", co[at:at + n]); at += n
     return lo
 
-PARTS = [room, trim, stacks] + [p for c in CABS.values() for p in c]
+PARTS = [room, trim] + [p for c in CABS.values() for p in c]
 O = {p.name: build(p) for p in PARTS}; build(mass)
 LIT = [p for p in PARTS if p.lit]
 SIZE = 2048      # one size for every job: the model stores where each patch lies in the map
@@ -290,8 +282,8 @@ o = bpy.data.objects.new("sun", su); COL.objects.link(o); o.rotation_euler = to_
 w = bpy.data.worlds.new("w"); S.world = w; w.use_nodes = True; N, L = w.node_tree.nodes, w.node_tree.links
 e = N.new("ShaderNodeTexEnvironment"); e.image = bpy.data.images.load(f"{A}/sky_4k.hdr"); mp = N.new("ShaderNodeMapping"); tc = N.new("ShaderNodeTexCoord")
 mp.inputs["Rotation"].default_value[2] = math.radians(-119); L.new(tc.outputs["Generated"], mp.inputs[0]); L.new(mp.outputs[0], e.inputs[0]); L.new(e.outputs[0], N["Background"].inputs[0]); N["Background"].inputs[1].default_value = env("SKY_E", .42)
-for (ax, ay), turn, (x, y, z), lw, ld, watts in LAMPS:
-    l = bpy.data.lights.new("l", "AREA"); l.shape = "RECTANGLE"; l.size, l.size_y = lw, ld; l.energy = watts * DIM; l.color = NEUTRAL
+for (ax, ay), turn, (x, y, z), lw, ld, watts, tint in LAMPS:
+    l = bpy.data.lights.new("l", "AREA"); l.shape = "RECTANGLE"; l.size, l.size_y = lw, ld; l.energy = watts * DIM; l.color = tint
     o = bpy.data.objects.new("l", l); COL.objects.link(o); c, s = math.cos(turn), math.sin(turn); o.location = (ax + x * c - y * s, ay + x * s + y * c, z); o.rotation_euler = (0, 0, turn); o.visible_camera = o.visible_glossy = False
 lawn = Part("Lawn", False); lawn.quad([(-90, -70, -.05), (90, -70, -.05), (90, 110, -.05), (-90, 110, -.05)], "lawn"); build(lawn)
 
@@ -335,7 +327,7 @@ if JOB == "model":
     for p in PARTS:
         if p.lit: continue
         o = O[p.name]; pick(o); at = o.data.color_attributes.new("Light", "FLOAT_COLOR", "CORNER"); o.data.color_attributes.active_color = at; o.data.color_attributes.render_color_index = o.data.color_attributes.find("Light")
-        isbooks = p is stacks or p.name.endswith("-books"); BK.use_pass_color = isbooks; bpy.ops.object.bake(type="DIFFUSE", target="VERTEX_COLORS")
+        isbooks = p.name.endswith("-books"); BK.use_pass_color = isbooks; bpy.ops.object.bake(type="DIFFUSE", target="VERTEX_COLORS")
         at = o.data.color_attributes["Light"]; c = np.empty(len(at.data) * 4, np.float32); at.data.foreach_get("color", c); c = c.reshape(-1, 4)
         q = c.reshape(-1, 4, 4); q[..., :3] = np.maximum(q[..., :3], .35 * q[..., :3].max(1, keepdims=True))          # corners tucked into a neighbour bake black
         print("baked", p.name, "mean", c[:, :3].mean(), "99.5%", np.percentile(c[:, :3], 99.5), flush=True)

@@ -25,7 +25,10 @@ CREATE TABLE IF NOT EXISTS books (
     state          TEXT,    -- reading, draft, failed, saved
     pages_done     INTEGER,
     problem        TEXT,
-    created_at     TEXT
+    created_at     TEXT,
+    -- only for the library's own, beyond the first four (library.py); the author is set too
+    edition        TEXT,
+    begins         INTEGER  -- the page the book itself begins on, after contents and introductions
 );
 
 CREATE TABLE IF NOT EXISTS pages (
@@ -156,6 +159,7 @@ _LATER_COLUMNS = {
     "books": (
         ("author", "TEXT"), ("genre", "TEXT"), ("about", "TEXT"), ("lang", "TEXT"), ("on_shelf", "INTEGER"), ("audiobook", "INTEGER"),
         ("state", "TEXT"), ("pages_done", "INTEGER"), ("problem", "TEXT"), ("created_at", "TEXT"),
+        ("edition", "TEXT"), ("begins", "INTEGER"),
     ),
 }
 

@@ -8,8 +8,15 @@ import { EntranceStage } from "../AnimationController/EntranceStage";
 import { ExteriorCamera } from "../CameraController/ExteriorCamera";
 import { EYE } from "../CameraController/framing";
 import { InteriorCamera, type InteriorCameraProps } from "../CameraController/InteriorCamera";
+import { EXTERIOR_URLS } from "../scenes/ExteriorScene/assets";
 import { ExteriorScene } from "../scenes/ExteriorScene/ExteriorScene";
+import { INTERIOR_URLS } from "../scenes/InteriorScene/assets";
 import { InteriorScene, type InteriorSceneProps } from "../scenes/InteriorScene/InteriorScene";
+import { opening } from "./opening";
+
+// Set here, after drei has been loaded: its own useProgress takes the same place, and its total grows on the way.
+opening.expect([...EXTERIOR_URLS, ...INTERIOR_URLS]);
+THREE.DefaultLoadingManager.onProgress = opening.arrived;
 
 /** Tells the page once the finished scene has really been drawn. */
 function Drawn({ onDrawn }: { onDrawn: () => void }) {
@@ -34,7 +41,7 @@ type Props = Omit<InteriorCameraProps, "still"> &
   };
 
 /** The whole library, grounds and hall together. Only the camera's owner changes at the doors. */
-export default function LibraryCanvas({ inside, onDrawn, onLost, target, desk, atDesk, atFront, brought, listening, onStood, onWorn, trip, onArrive, onLook, highlighted, door, reading, pointed, book, own, open, guide, onHover, onSelect, onPoint, onPick }: Props) {
+export default function LibraryCanvas({ inside, onDrawn, onLost, target, desk, atDesk, atFront, brought, atSolar, solarHere, solar, listening, skipping, onStood, onWorn, trip, onArrive, onLook, highlighted, door, reading, pointed, book, own, open, guide, onHover, onSelect, onPoint, onPick }: Props) {
   const small = Math.min(screen.width, screen.height) < 700;
   const [max, setMax] = useState(() => sharpness(small));
   useEffect(() => {
@@ -45,7 +52,7 @@ export default function LibraryCanvas({ inside, onDrawn, onLost, target, desk, a
   return (
     <Canvas
       frameloop="demand"
-      dpr={[Math.min(desk !== null || atFront ? 1.75 : 1, max), max]} // things are close at the desks: finer than a plain screen asks for
+      dpr={[Math.min(desk !== null || atFront || atSolar ? 1.75 : 1, max), max]} // things are close at the desks: finer than a plain screen asks for
       gl={{ antialias: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true, toneMapping: THREE.ACESFilmicToneMapping }}
       camera={{ position: [EYE.x, EYE.y, EYE.z] }}
       onCreated={({ gl, invalidate }) => {
@@ -66,7 +73,11 @@ export default function LibraryCanvas({ inside, onDrawn, onLost, target, desk, a
           atDesk={atDesk}
           atFront={atFront}
           brought={brought}
+          atSolar={atSolar}
+          solarHere={solarHere}
+          solar={solar}
           listening={listening}
+          skipping={skipping}
           onWorn={onWorn}
           chosen={target?.id ?? null}
           door={door}
@@ -81,7 +92,7 @@ export default function LibraryCanvas({ inside, onDrawn, onLost, target, desk, a
           onPoint={onPoint}
           onPick={onPick}
         />
-        {inside ? <InteriorCamera still={book !== null || atFront} atFront={atFront} target={target} desk={desk} listening={listening} door={door} trip={trip} onArrive={onArrive} onLook={onLook} onStood={onStood} /> : <EntranceStage />}
+        {inside ? <InteriorCamera still={book !== null || atFront || atSolar} atFront={atFront} atSolar={atSolar} target={target} desk={desk} listening={listening} skipping={skipping} door={door} trip={trip} onArrive={onArrive} onLook={onLook} onStood={onStood} /> : <EntranceStage />}
         <Drawn onDrawn={onDrawn} />
       </Suspense>
     </Canvas>

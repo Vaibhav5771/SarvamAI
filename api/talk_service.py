@@ -7,6 +7,7 @@ from ask_service import _speak, handle_ask
 from books_repo import get_book
 from cost import log_usage
 from intent import read_intent
+from languages import words
 from reply_service import handle_reply
 
 # The same few words every time, so each is paid for once per language.
@@ -15,16 +16,19 @@ LINES = {
         "en-IN": "I'm here, and I can hear you. What would you like to ask about this book?",
         "hi-IN": "मैं यहीं हूँ, और आपको सुन रही हूँ। इस किताब के बारे में क्या पूछना चाहेंगे?",
         "mr-IN": "मी इथेच आहे, आणि तुमचं ऐकते आहे. या पुस्तकाबद्दल काय विचारायचं आहे?",
+        **words("book", "greeting"),
     },
     "goodbye": {
         "en-IN": "It was good reading with you. See you soon.",
         "hi-IN": "आपके साथ पढ़कर अच्छा लगा। फिर मिलेंगे।",
         "mr-IN": "तुमच्यासोबत वाचून छान वाटलं. पुन्हा भेटू.",
+        **words("book", "goodbye"),
     },
     "unclear": {
         "en-IN": "I didn't catch that. Could you say it again?",
         "hi-IN": "मैं ठीक से सुन नहीं पाई। क्या आप फिर से कहेंगे?",
         "mr-IN": "मला नीट ऐकू आलं नाही. पुन्हा सांगाल का?",
+        **words("book", "unclear"),
     },
 }
 

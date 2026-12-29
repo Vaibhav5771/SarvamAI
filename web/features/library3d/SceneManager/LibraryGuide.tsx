@@ -1,7 +1,7 @@
 "use client";
 
 import { Keyboard, Languages as LanguagesIcon, Mic, Volume2, VolumeX, X } from "lucide-react";
-import { type FormEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, type RefObject, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/auth/fields";
 import { indicProps } from "@/components/editorial/Editorial";
@@ -10,9 +10,12 @@ import { Caption, Controls, Languages, SphereButton, Status } from "@/features/a
 import type { Turn } from "@/features/assistant/engine";
 import { useCall } from "@/features/assistant/useCall";
 import { useApi } from "@/lib/api";
+import type { LanguageCode } from "@/lib/languages";
 import { cn } from "@/lib/utils";
 
 import { type PlaceId, sight } from "../scenes/InteriorScene/guide";
+import type { Solar } from "../scenes/SolarScene/solar";
+import { usePanelFits } from "./panel";
 import { NOTES } from "./notes";
 
 const GLASS = { picture: "/library/interior/around.webp", turn: () => sight.yaw };
@@ -21,6 +24,10 @@ const ROUND =
 const KEPT_QUIET = "smriti:quiet";
 const GLIDE = 800; // milliseconds into the reading panel
 const NOTE = 6000;
+/** What she asks a reader whose language isn't known, in place of any introduction, and always in English (the user's
+    wish). The API has the words she says, and these are for one that is older. */
+const ASKING: PlaceId = "language";
+const ASK = "Which language do you prefer?";
 
 /** What GET /hall/places gives for each place: the whole introduction, and a line for when they come back. */
 type Lines = Record<PlaceId, { line: string; short: string; audio_url: string | null; language_code: string }>;
@@ -79,16 +86,21 @@ type Props = {
   /** she is in the reading panel or on the tablet instead */
   away: boolean;
   onGo: (spot: string) => void;
+  /** something asked of the solar system: a WISH of solar.ts */
+  onWish: (what: string) => void;
+  /** what they look at there, so that she notices it, too */
+  solar: Solar;
 };
 
 /** Smriti beside the reader, wherever in the hall they go. She introduces each place aloud once in a visit, and
     answers about the whole library. The call is hers: it ends when she goes over to a book or the tablet, so there is
     never a second microphone. */
-export default function LibraryGuide({ globe, here, onStand, onCall, onDismiss, place, spot, away, onGo }: Props) {
+export default function LibraryGuide({ globe, here, onStand, onCall, onDismiss, place, spot, away, onGo, onWish, solar }: Props) {
   const { apiFetch } = useApi();
   const self = useRef<HTMLElement>(null);
   const drift = useRef<HTMLDivElement>(null);
   const shown = here && !away;
+  const fits = usePanelFits(); // if not, the solar system's controls take the foot of the page
 
   const [lines, setLines] = useState<{ lang: string; at: Lines } | "failed" | null>(null);
   const [first, setFirst] = useState<PlaceId | null>(null); // the place being introduced
@@ -100,18 +112,29 @@ export default function LibraryGuide({ globe, here, onStand, onCall, onDismiss, 
   const [asleep, setAsleep] = useState(false);
   useDrift(drift, asleep);
 
+  const introduced = useRef(new Set<PlaceId>());
+  const { look, body } = useSyncExternalStore(solar.subscribe, solar.facts, solar.facts);
   const view = useCall({
     bookId: null,
     spot,
+    seeing: place === "solar" && look === "near" ? body : undefined,
     onNote: (n) => setNote([NOTES[n].label, NOTES[n].detail].filter(Boolean).join(": ")),
     onTurn: (turn: Turn) => {
       setNote(null);
       if (!("line" in turn)) return;
       setSaid({ line: turn.line, general: turn.kind === "guide" && turn.general });
       if (turn.kind === "guide" && turn.go) onGo(turn.go);
+      if (turn.kind === "guide" && turn.wish) {
+        introduced.current.add(turn.wish); // she is just saying it
+        onWish(turn.wish);
+      }
     },
   });
-  const { engine, call, lang, recall } = view;
+  const { engine, call, lang, known } = view;
+  const asking = known && view.chosen === null;
+  // At the solar system she sees which planet they flew to, whether by a touch or a button, and says something about it.
+  const seeing = place !== "solar" || look === "all" ? null : look === "near" ? `near:${body}` : look;
+  const topic = place && known ? (asking ? ASKING : (seeing ?? place)) : null; // what she has to say here
 
   useEffect(() => {
     if (!note) return;
@@ -120,6 +143,7 @@ export default function LibraryGuide({ globe, here, onStand, onCall, onDismiss, 
   }, [note]);
 
   useEffect(() => {
+    if (!known) return;
     let gone = false;
     apiFetch(`/hall/places?lang=${lang}`)
       .then(async (res) => {
@@ -131,44 +155,43 @@ export default function LibraryGuide({ globe, here, onStand, onCall, onDismiss, 
     return () => {
       gone = true;
     };
-  }, [apiFetch, lang]);
+  }, [apiFetch, known, lang]);
   const ready = lines && lines !== "failed" && lines.lang === lang ? lines.at : null;
 
   // What is still to be said aloud, and whether what is being said now is such an introduction.
-  const introduced = useRef(new Set<PlaceId>());
   const due = useRef<PlaceId | null>(null);
   const telling = useRef(false);
   const tapped = useTapped(self, useCallback(() => void (due.current = null), []));
 
   useEffect(() => {
-    if (!shown || !place) {
+    if (!shown || !topic) {
       if (telling.current) engine.hush(); // they walked on: the rest of it is of no use
       if (due.current) introduced.current.delete(due.current); // never said: it is for the next time
       due.current = null;
       return;
     }
-    if (!ready?.[place]) return; // an API older than the page may not know the place
+    if (!ready?.[topic]) return; // an API older than the page may not know the place
     /* eslint-disable react-hooks/set-state-in-effect -- arriving somewhere is an event, and only the scene knows of it */
     setSaid(null);
-    if (introduced.current.has(place)) return setFirst(null);
-    introduced.current.add(place);
-    setFirst(place);
+    if (introduced.current.has(topic)) return setFirst(null);
+    introduced.current.add(topic);
+    setFirst(topic);
     /* eslint-enable react-hooks/set-state-in-effect */
-    due.current = place;
-  }, [engine, shown, place, ready]);
+    due.current = topic;
+  }, [engine, shown, topic, ready]);
 
   useEffect(() => {
     if (call.phase !== "speaking") {
-      if (telling.current && place === "door") setFirst(null);
+      if (telling.current && (place === "door" || place === "solar")) setFirst(null);
       telling.current = false;
     }
-    if (!shown || !tapped || !place || !ready?.[place] || due.current !== place) return;
+    if (!shown || !tapped || !topic || !ready?.[topic] || due.current !== topic) return;
     if (call.phase !== "idle" && call.phase !== "listening") return; // when they are done, this runs again
     due.current = null;
     if (quiet) return;
-    const { line, audio_url, language_code } = ready[place];
+    const { line, audio_url, language_code } = ready[topic];
     telling.current = engine.tell({ url: audio_url, text: line, lang: language_code });
-  }, [engine, call.phase, shown, tapped, ready, place, quiet]);
+  }, [engine, call.phase, shown, tapped, ready, place, topic, quiet]);
 
   // Over to the reading panel, where the same sphere is waiting; anywhere else she only fades.
   const wasShown = useRef(false);
@@ -176,7 +199,6 @@ export default function LibraryGuide({ globe, here, onStand, onCall, onDismiss, 
   useEffect(() => {
     if (shown) {
       wasShown.current = true;
-      recall(); // another language may have been chosen there
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setAsleep(false);
       return;
@@ -197,7 +219,7 @@ export default function LibraryGuide({ globe, here, onStand, onCall, onDismiss, 
       cancelAnimationFrame(frame);
       clearTimeout(t);
     };
-  }, [engine, globe, shown, recall]);
+  }, [engine, globe, shown]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -206,8 +228,11 @@ export default function LibraryGuide({ globe, here, onStand, onCall, onDismiss, 
     engine.type(text);
     setText("");
   };
-  const speakIn = (code: string) => {
-    if (place) introduced.current.delete(place); // to be heard in the new language at once
+  const answered = useRef(false); // her question just now: its buttons are gone, and the keyboard with them
+  const speakIn = (code: LanguageCode) => {
+    answered.current = asking;
+    if (telling.current) engine.hush(); // she needn't finish it in the old one
+    if (topic) introduced.current.delete(topic); // to be heard in the new language at once
     view.setLang(code);
   };
   const toggleQuiet = () => {
@@ -216,11 +241,11 @@ export default function LibraryGuide({ globe, here, onStand, onCall, onDismiss, 
     setQuiet(!quiet);
   };
 
-  const beside = place === "book"; // an open book takes the middle: her words stand over her, clear of its pages
+  const beside = place === "book" || (place === "solar" && fits); // an open book, or the planets, take the middle: her words stand over her, clear of them
   // On a narrow screen her words would lie over the very books they are to choose from.
-  const inTheWay = place === "door" && !said && !open && !note && call.phase === "idle" && (first !== place || quiet);
+  const inTheWay = (place === "door" || place === "solar") && !said && !open && !note && call.phase === "idle" && (first !== topic || quiet);
   const talking = call.phase === "hearing" || call.phase === "thinking";
-  const words = said?.line ?? (place && ready?.[place] ? (first === place ? ready[place].line : ready[place].short) : lines === "failed" && place ? "I can’t reach the library’s records right now." : "");
+  const words = said?.line ?? (topic && ready?.[topic] ? (first === topic ? ready[topic].line : ready[topic].short) : asking && place ? ASK : lines === "failed" && place ? "I can’t reach the library’s records right now." : "");
   const script = indicProps(words);
   return (
     <>
@@ -239,7 +264,7 @@ export default function LibraryGuide({ globe, here, onStand, onCall, onDismiss, 
           Call Smriti
         </button>
       )}
-      <aside ref={self} aria-label="Smriti, your guide" inert={!shown} className="dark pointer-events-none fixed bottom-48 left-1 z-20 text-foreground select-none md:bottom-16 md:left-4">
+      <aside ref={self} aria-label="Smriti, your guide" inert={!shown} style={place === "solar" && !fits ? { bottom: "42dvh" } : undefined} className="dark pointer-events-none fixed bottom-48 left-1 z-20 text-foreground select-none md:bottom-16 md:left-4">
         <div ref={drift} className={cn("flex will-change-transform", beside ? "flex-col-reverse items-start" : "items-center")}>
           <div ref={globe} className={cn("relative shrink-0 rounded-full transition-opacity duration-300 *:pointer-events-auto", !shown && "opacity-0 *:pointer-events-none")}>
             <SphereButton view={view} glass={GLASS} asleep={asleep} className="size-28 md:size-48" />
@@ -286,11 +311,7 @@ export default function LibraryGuide({ globe, here, onStand, onCall, onDismiss, 
                   </Button>
                 </form>
               )}
-              {open === "language" && (
-                <div className="mt-2.5">
-                  <Languages view={{ ...view, setLang: speakIn }} />
-                </div>
-              )}
+              {(asking || open === "language") && <Languages value={view.chosen} onChoose={speakIn} className="mt-2.5 justify-start" />}
               <div role="group" aria-label="Talk with Smriti" className="mt-1 -ml-2 flex min-h-11 items-center">
                 {!call.live && (
                   <button type="button" aria-label="Talk" title="Talk" onClick={() => {
@@ -304,9 +325,16 @@ export default function LibraryGuide({ globe, here, onStand, onCall, onDismiss, 
                 <button type="button" aria-label="Type" title="Type" aria-expanded={open === "type"} onClick={() => setOpen(open === "type" ? null : "type")} className={ROUND}>
                   <Keyboard aria-hidden className="size-4" />
                 </button>
-                <button type="button" aria-label="Language" title="Language" aria-expanded={open === "language"} onClick={() => setOpen(open === "language" ? null : "language")} className={ROUND}>
-                  <LanguagesIcon aria-hidden className="size-4" />
-                </button>
+                {!asking && (
+                  <button
+                    ref={(el) => {
+                      if (el && answered.current && document.activeElement === document.body) el.focus({ preventScroll: true });
+                      if (el) answered.current = false;
+                    }}
+                    type="button" aria-label="Language" title="Language" aria-expanded={open === "language"} onClick={() => setOpen(open === "language" ? null : "language")} className={ROUND}>
+                    <LanguagesIcon aria-hidden className="size-4" />
+                  </button>
+                )}
                 <button type="button" aria-pressed={!quiet} aria-label="Introduce places aloud" title={quiet ? "Introduce places aloud" : "Introduce places in writing only"} onClick={toggleQuiet} className={ROUND}>
                   {quiet ? <VolumeX aria-hidden className="size-4" /> : <Volume2 aria-hidden className="size-4" />}
                 </button>

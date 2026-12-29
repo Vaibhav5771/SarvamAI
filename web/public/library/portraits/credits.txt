@@ -1,0 +1,22 @@
+The portraits beside the shelves, all from Wikimedia Commons.
+Each was cropped, resized and made black and white. This file has to stay with them.
+
+fiction.webp     J. R. R. Tolkien in 1916. Unknown photographer. Public domain.
+                 https://commons.wikimedia.org/wiki/File:Tolkien_in_Uniform.jpg
+science.webp     Albert Einstein in 1921, by Ferdinand Schmutzer. Public domain.
+                 https://commons.wikimedia.org/wiki/File:Einstein1921_by_F_Schmutzer_4.jpg
+technology.webp  Nikola Tesla about 1898, by Napoleon Sarony. Public domain.
+                 https://commons.wikimedia.org/wiki/File:Nikola_Tesla_by_Sarony_c1898.jpg
+history.webp     A statue of Sun Tzu (no true likeness exists). Photo by 663highland, CC BY 2.5.
+                 https://commons.wikimedia.org/wiki/File:Enchoen27n3200.jpg
+                 https://creativecommons.org/licenses/by/2.5/
+philosophy.webp  Head of Marcus Aurelius, Heraklion. Photo by Jebulon, CC0.
+                 https://commons.wikimedia.org/wiki/File:Head_Marcus_Aurelius_archmus_Heraklion.jpg
+business.webp    Steve Jobs in 2010. Photo by Matt Yohe, cropped by MetalGearLiquid, CC BY-SA 3.0.
+                 This altered copy is shared under the same licence.
+                 https://commons.wikimedia.org/wiki/File:Steve_Jobs_Headshot_2010-CROP2.jpg
+                 https://creativecommons.org/licenses/by-sa/3.0/
+biography.webp   Leonardo da Vinci, presumed self-portrait. Public domain.
+                 https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci_-_presumed_self-portrait_-_WGA12798.jpg
+mystery.webp     Howard Hughes in 1938, Acme Newspictures. Public domain.
+                 https://commons.wikimedia.org/wiki/File:Howard_Hughes_1938.jpg

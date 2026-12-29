@@ -3,6 +3,7 @@ request, both questions, state billed once); a short chat call says why, since
 Prism returns probabilities with no explanation."""
 
 from answer import LANGUAGE_NAMES, ChatUsage
+from languages import words
 from sarvam import get_client as _get_client
 from textutil import truncate_at_sentence
 
@@ -22,6 +23,7 @@ FALLBACK_VERDICTS = {
     "en-IN": "Thanks, I have noted your reply.",
     "hi-IN": "धन्यवाद, आपका जवाब मिल गया।",
     "mr-IN": "धन्यवाद, तुमचे उत्तर मिळाले.",
+    **words("verdict"),
 }
 
 def score_reply(*, idea: str, question: str, reply: str) -> tuple[float, float, int]:

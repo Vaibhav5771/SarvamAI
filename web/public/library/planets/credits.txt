@@ -1,0 +1,3 @@
+The surfaces of the Sun, the Moon and the planets, and Saturn's rings, are by Solar System Scope
+(https://www.solarsystemscope.com/textures/), licensed under Creative Commons Attribution 4.0 International
+(https://creativecommons.org/licenses/by/4.0/). They were made smaller and saved as WebP for this library.

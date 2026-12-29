@@ -4,11 +4,14 @@ ingest/paginate.py) so retrieval and citation share a unit."""
 import sqlite3
 
 
-def insert_book(conn: sqlite3.Connection, *, title: str, source: str, pages: list[str]) -> int:
+def insert_book(
+    conn: sqlite3.Connection, *, title: str, source: str, pages: list[str],
+    author: str | None = None, edition: str | None = None, begins: int | None = None,
+) -> int:
     """One of the library's own. Books readers bring come in through uploads.py."""
     cur = conn.execute(
-        "INSERT INTO books (title, source, owner_user_id, n_pages) VALUES (?, ?, NULL, ?)",
-        (title, source, len(pages)),
+        "INSERT INTO books (title, source, owner_user_id, n_pages, author, edition, begins) VALUES (?, ?, NULL, ?, ?, ?, ?)",
+        (title, source, len(pages), author, edition, begins),
     )
     # Gutenberg plain text has no real page numbers of its own: our pagination IS
     # the source for it, unlike a PDF, whose own page labels are kept.
@@ -30,7 +33,7 @@ def store_pages(conn: sqlite3.Connection, book_id: int, pages: list[tuple[str, s
     conn.commit()
 
 
-_FIELDS = "id, title, source, owner_user_id, n_pages, author, genre, about, lang, on_shelf, audiobook, state, pages_done, problem"
+_FIELDS = "id, title, source, owner_user_id, n_pages, author, genre, about, lang, on_shelf, audiobook, state, pages_done, problem, edition, begins"
 
 
 def list_books(conn: sqlite3.Connection, user_id: str | None = None) -> list[dict]:

@@ -5,7 +5,10 @@ import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import Link from "next/link";
 import { useLayoutEffect, useState, type FormEvent } from "react";
 
-import { LANGUAGES, type CardFace } from "./card/cardFace";
+import { MoreLanguages } from "@/components/MoreLanguages";
+import { idOf, languageOf, MAIN, tagOf } from "@/lib/languages";
+
+import type { CardFace } from "./card/cardFace";
 import {
   Button,
   Divider,
@@ -22,7 +25,7 @@ import {
   TextLink,
   friendly,
 } from "./fields";
-import { AFTER_AUTH_PATH, useAfterAuth } from "./useAfterAuth";
+import { useAfterAuth } from "./useAfterAuth";
 
 type StepName = "form" | "details" | "verify" | "oauth" | "done";
 
@@ -126,7 +129,8 @@ export function SignUpFlow({ draft, onDraft }: { draft: Draft; onDraft: (d: Draf
     go("oauth");
     const { error } = await signUp.sso({
       strategy: "oauth_google",
-      redirectUrl: AFTER_AUTH_PATH,
+      // Both ways lead there: that page hands over the card and walks them in.
+      redirectUrl: "/sso-callback",
       redirectCallbackUrl: "/sso-callback",
     });
     if (error) {
@@ -178,7 +182,7 @@ export function SignUpFlow({ draft, onDraft }: { draft: Draft; onDraft: (d: Draf
 
       {step === "details" && (
         <Step stepKey="details" dir={dir}>
-          <StepHeading title="Fill in your card" sub="Ask in Hindi, Marathi or English. The book answers." />
+          <StepHeading title="Fill in your card" sub="Ask in any of eleven languages. The book answers." />
           <form onSubmit={onCreate} className="flex flex-col gap-4" noValidate>
             {/* Tells password managers whose password this is. */}
             <input type="email" name="email" autoComplete="username" value={email} readOnly tabIndex={-1} aria-hidden className="sr-only" />
@@ -196,21 +200,22 @@ export function SignUpFlow({ draft, onDraft }: { draft: Draft; onDraft: (d: Draf
             />
             <fieldset disabled={busy} className="min-w-0">
               <legend className="mb-1.5 text-[0.8125rem] font-medium">I think in…</legend>
-              <div className="grid grid-cols-3 gap-2">
-                {LANGUAGES.map((l) => (
+              <div className="grid grid-cols-2 gap-2">
+                {MAIN.map((l) => (
                   <label key={l.code} className="language-choice">
                     <input
                       type="radio"
                       name="language"
-                      value={l.code}
-                      checked={language === l.code}
-                      onChange={() => onDraft({ ...draft, language: l.code })}
-                      aria-label={l.english}
+                      value={idOf(l.code)}
+                      checked={language === idOf(l.code)}
+                      onChange={() => onDraft({ ...draft, language: idOf(l.code) })}
+                      aria-label={l.name}
                       className="sr-only"
                     />
-                    <span lang={l.code}>{l.label}</span>
+                    <span lang={tagOf(l.code)}>{l.label}</span>
                   </label>
                 ))}
+                <MoreLanguages paper disabled={busy} value={languageOf(language)?.code ?? null} onChoose={(code) => onDraft({ ...draft, language: idOf(code) })} className="language-choice" />
               </div>
             </fieldset>
             <PasswordField

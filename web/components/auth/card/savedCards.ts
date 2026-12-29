@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-import { cardNumber, languageOf, type CardFace } from "./cardFace";
+import { idOf, languageOf } from "@/lib/languages";
+
+import { cardNumber, type CardFace } from "./cardFace";
 
 /* The cards kept on this computer. A card is a reminder of who reads here, never
    a key: no password and no session is stored, and taking one still asks for proof. */
@@ -93,6 +95,7 @@ export type CardHolder = {
 };
 
 export function cardOf(user: CardHolder): SavedCard {
+  const language = languageOf(user.unsafeMetadata.language);
   const email = user.primaryEmailAddress?.emailAddress ?? "";
   const given = user.unsafeMetadata.displayName;
   return {
@@ -100,7 +103,7 @@ export function cardOf(user: CardHolder): SavedCard {
     name: user.fullName || (typeof given === "string" && given) || user.username || email.split("@")[0] || "Reader",
     email,
     photo: user.hasImage ? user.imageUrl : null,
-    language: languageOf(user.unsafeMetadata.language)?.code,
+    language: language && idOf(language.code),
     number: cardNumber(user.id),
     issued: user.createdAt?.toISOString(),
     method: user.passwordEnabled ? "password" : "google",

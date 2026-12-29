@@ -127,6 +127,9 @@ export function printedAt(pages: Printed[], no: number): number {
   return found;
 }
 
+/** Where stored page `no` begins in print. */
+export const startsAt = (pages: Printed[], no: number): number => Math.max(printedAt(pages, 0), pages.findIndex((p) => p.kind === "text" && p.lines.some((l) => (l.no ?? 0) >= no)));
+
 /** The first real sentences of a book, past its title and contents. */
 export function openingOf(stored: { text: string }[], most = 430): string | undefined {
   const p = stored.flatMap((s) => s.text.split(/\n\s*\n/)).find((t) => t.length > 160 && /[a-z][.!?]/.test(t));

@@ -24,12 +24,12 @@ from books_repo import get_book, may_read
 from cost import log_usage, within_budget
 from db import get_connection
 from hall_guide import BOOKS
+from languages import LANGUAGES, heard_as
 from personas import persona_for
 
 router = APIRouter(tags=["listen"])
 log = logging.getLogger(__name__)
 
-LANGUAGES = ("hi-IN", "mr-IN", "en-IN")
 BYTES_PER_SECOND = 32_000
 LONGEST_CHUNK = 16_000  # half a second: Saaras refuses more in one piece
 HELLO_S = 10
@@ -61,8 +61,7 @@ def _admit(hello: dict) -> list[str] | None:
         book = get_book(db, int(hello["book_id"]))
         if not may_read(book, user_id):
             return None
-        author = book["author"] if book["owner_user_id"] else None
-        return [n for n in (book["title"], persona_for(book["title"], author)["name"]) if n and n != "the author"]
+        return [n for n in (book["title"], persona_for(book["title"], book["author"])["name"]) if n and n != "the author"]
     except (HTTPException, KeyError, TypeError, ValueError):
         return None
     finally:
@@ -87,7 +86,7 @@ def _can_spend() -> bool:
 
 def _connect(names: list[str], lang: str):
     return AsyncSarvamAI(api_subscription_key=config.SARVAM_API_KEY).speech_to_text_realtime_streaming.connect(
-        language_code=lang,
+        language_code=heard_as(lang),
         model="saaras:v4",
         stream_type="fast",
         silence_duration_ms=str(END_OF_TURN_MS),
@@ -147,7 +146,7 @@ async def listen(ws: WebSocket):
             except (ValueError, AttributeError):
                 continue
             if lang in LANGUAGES:
-                await saaras.send_realtime_config_update(RealtimeConfigUpdate(language_code=lang))
+                await saaras.send_realtime_config_update(RealtimeConfigUpdate(language_code=heard_as(lang)))
 
     async def from_saaras(saaras) -> None:
         nonlocal last_heard

@@ -1,8 +1,8 @@
 "use client";
 
-import { HandleSSOCallback } from "@clerk/nextjs";
+import { HandleSSOCallback, useAuth, useClerk } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { HangingCard } from "@/components/auth/card/HangingCard";
 import { CardPanel } from "@/components/auth/CardPanel";
@@ -14,7 +14,20 @@ import { useAfterAuth } from "@/components/auth/useAfterAuth";
 export default function SsoCallbackPage() {
   const router = useRouter();
   const afterAuth = useAfterAuth();
-  const [done, setDone] = useState(false);
+  const clerk = useClerk();
+  const { isLoaded, isSignedIn } = useAuth();
+  // As Google sends them back: an account that needs nothing more is signed in already, and
+  // HandleSSOCallback has nothing to finish for it. Decided once, as it signs readers in too.
+  const [arrivedSignedIn, setArrivedSignedIn] = useState<boolean | null>(null);
+  if (isLoaded && arrivedSignedIn === null) setArrivedSignedIn(!!isSignedIn);
+  const walked = useRef(false);
+  useEffect(() => {
+    if (!arrivedSignedIn || !clerk.session || walked.current) return;
+    walked.current = true;
+    void afterAuth({ session: clerk.session, decorateUrl: (url) => url });
+  }, [arrivedSignedIn, clerk, afterAuth]);
+  const [finished, setDone] = useState(false);
+  const done = finished || !!arrivedSignedIn;
   return (
     <CardPanel side="right" card={<HangingCard face={{}} />}>
       <StepHeading
@@ -22,14 +35,16 @@ export default function SsoCallbackPage() {
         sub={done ? "It opens the library. Your books are waiting inside." : "Finishing your Google sign-in."}
       />
       <StatusCard dot={done}>{done ? "Signed in." : "Connecting your Google account…"}</StatusCard>
-      <HandleSSOCallback
-        navigateToApp={(auth) => {
-          setDone(true);
-          return afterAuth(auth);
-        }}
-        navigateToSignIn={() => router.push("/sign-in")}
-        navigateToSignUp={() => router.push("/sign-up")}
-      />
+      {arrivedSignedIn === false && (
+        <HandleSSOCallback
+          navigateToApp={(auth) => {
+            setDone(true);
+            return afterAuth(auth);
+          }}
+          navigateToSignIn={() => router.push("/sign-in")}
+          navigateToSignUp={() => router.push("/sign-up")}
+        />
+      )}
     </CardPanel>
   );
 }

@@ -1,18 +1,21 @@
 "use client";
 
 import type { Listening } from "../../CameraController/InteriorCamera";
-import { CABINETS, FRONT_DESK, MINE } from "../../data/cabinets";
+import { CABINETS, FRONT_DESK, MINE, SOLAR } from "../../data/cabinets";
 import type { DeskBook } from "@/features/uploads/state";
 
 import { AudiobookScene } from "../AudiobookScene/AudiobookScene";
 import { FrontDeskScene } from "../FrontDeskScene/FrontDeskScene";
 import type { Reading } from "../OpenBookScene/OpenBookScene";
+import type { Solar } from "../SolarScene/solar";
+import { SolarTable } from "../SolarScene/SolarTable";
 import { useInteriorTextures } from "./assets";
 import type { Upload } from "./books";
 import { GenreCabinet } from "./GenreCabinet";
 import { Grounds } from "./Grounds";
 import { type Guide, GuideStand } from "./GuideStand";
 import { Hall } from "./Hall";
+import { Portraits } from "./PortraitFrame";
 
 export type InteriorSceneProps = {
   highlighted: string | null;
@@ -20,10 +23,15 @@ export type InteriorSceneProps = {
   desk: number | null;
   atDesk: boolean;
   listening: Listening;
+  skipping: boolean;
   onWorn: () => void;
   /** they chose the front desk; and the book they are bringing there */
   atFront: boolean;
   brought: DeskBook | null;
+  /** they chose the solar system; and they are there. What it shows is kept in `solar` */
+  atSolar: boolean;
+  solarHere: boolean;
+  solar: Solar;
   /** the cabinet the reader chose last, and which of its doors they opened */
   chosen: string | null;
   door: number | null;
@@ -45,14 +53,16 @@ export type InteriorSceneProps = {
 
 /** Scene 3 is scene 2's lobby, with its shelves made into one cabinet per genre in data/interior.json. It stands
     in scene 1's building and is drawn from the start, so the room seen through the glass is the room entered. */
-export function InteriorScene({ highlighted, desk, atDesk, listening, onWorn, atFront, brought, chosen, door, reading, pointed, book, own, open, guide, onHover, onSelect, onPoint, onPick }: InteriorSceneProps) {
+export function InteriorScene({ highlighted, desk, atDesk, listening, skipping, onWorn, atFront, brought, atSolar, solarHere, solar, chosen, door, reading, pointed, book, own, open, guide, onHover, onSelect, onPoint, onPick }: InteriorSceneProps) {
   const textures = useInteriorTextures();
   return (
     <>
       <Grounds textures={textures} />
       <Hall textures={textures} />
+      <Portraits textures={textures} />
+      <SolarTable textures={textures} solar={solar} here={solarHere} chosen={atSolar} highlighted={highlighted === SOLAR} onHover={onHover} onSelect={onSelect} />
       <GuideStand textures={textures} onHover={onHover} {...guide} />
-      <AudiobookScene textures={textures} highlighted={highlighted} desk={desk} arrived={atDesk} listening={listening} onHover={onHover} onSelect={onSelect} onWorn={onWorn} />
+      <AudiobookScene textures={textures} highlighted={highlighted} desk={desk} arrived={atDesk} listening={listening} skipping={skipping} onHover={onHover} onSelect={onSelect} onWorn={onWorn} />
       <FrontDeskScene textures={textures} highlighted={highlighted === FRONT_DESK} chosen={atFront} book={brought} onHover={onHover} onSelect={onSelect} />
       {CABINETS.map((genre) => (
         <GenreCabinet

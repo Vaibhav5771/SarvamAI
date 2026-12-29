@@ -145,25 +145,24 @@ def make_searchable(book_id: int) -> None:
         conn.close()
 
 
-def _clips(conn: sqlite3.Connection, book_id: int) -> set[str]:
-    """Every sound that says something of this book: its pages read out, and the answers about it."""
-    said = {(c, lang, narration.VOICES[lang]) for lang in narration.VOICES for row in conn.execute("SELECT page_no FROM pages WHERE book_id = ?", (book_id,)) for c in narration.clips(narration.words(conn, book_id, row["page_no"], lang) or "")}
+def _clips(conn: sqlite3.Connection, book_id: int) -> list[sqlite3.Row]:
+    """Every sound that says something of this book: its pages read out, and the answers about it. Found by
+    the words, not the voice: some were made by a narrator who has been replaced since."""
+    said = {(c, lang) for lang in narration.VOICES for row in conn.execute("SELECT page_no FROM pages WHERE book_id = ?", (book_id,)) for c in narration.clips(narration.words(conn, book_id, row["page_no"], lang) or "")}
     said |= {
-        (text, lang, speech.speaker_for(lang)) for lang in speech.SPEAKERS for row in conn.execute("SELECT answer, turn_back FROM turns WHERE book_id = ? AND grounding != 'not_found'", (book_id,)) for text in row if text
+        (text, lang) for lang in speech.SPEAKERS for row in conn.execute("SELECT answer, turn_back FROM turns WHERE book_id = ? AND grounding != 'not_found'", (book_id,)) for text in row if text
     }
-    return {speech._audio_hash(text, voice, lang) for text, lang, voice in said}
+    return [row for row in conn.execute("SELECT hash, path, text, language_code FROM audio") if (row["text"], row["language_code"]) in said]
 
 
 def remove(conn: sqlite3.Connection, book_id: int, user_id: str) -> None:
     """The book and all that was made from it."""
-    for hash_ in _clips(conn, book_id):
-        row = conn.execute("SELECT path FROM audio WHERE hash = ?", (hash_,)).fetchone()
-        if row:
-            try:
-                Path(row["path"]).unlink(missing_ok=True)
-            except OSError:  # Windows, while it is being played
-                continue
-            conn.execute("DELETE FROM audio WHERE hash = ?", (hash_,))
+    for clip in _clips(conn, book_id):
+        try:
+            Path(clip["path"]).unlink(missing_ok=True)
+        except OSError:  # Windows, while it is being played
+            continue
+        conn.execute("DELETE FROM audio WHERE hash = ?", (clip["hash"],))
     book = get_book(conn, book_id)
     mark = [book["title"], book["author"] or ""]
     if not any(mark in shelf for shelf in BOOKS.values()):  # the library's own book of that name keeps its mark

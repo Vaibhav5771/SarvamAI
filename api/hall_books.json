@@ -3,96 +3,45 @@
     ["Pride and Prejudice", "Austen"], ["Emma", "Austen"], ["Jane Eyre", "C. Brontë"], ["Wuthering Heights", "E. Brontë"],
     ["Middlemarch", "Eliot"], ["Great Expectations", "Dickens"], ["Bleak House", "Dickens"], ["David Copperfield", "Dickens"],
     ["Moby-Dick", "Melville"], ["The Scarlet Letter", "Hawthorne"], ["Little Women", "Alcott"], ["Anna Karenina", "Tolstoy"],
-    ["War and Peace", "Tolstoy"], ["Crime and Punishment", "Dostoevsky"], ["The Idiot", "Dostoevsky"], ["Dead Souls", "Gogol"],
-    ["Fathers and Sons", "Turgenev"], ["Madame Bovary", "Flaubert"], ["Les Misérables", "Hugo"], ["The Red and the Black", "Stendhal"],
-    ["Don Quixote", "Cervantes"], ["Gora", "Tagore"], ["The Home and the World", "Tagore"], ["Godaan", "Premchand"],
-    ["Devdas", "S. Chattopadhyay"], ["Malgudi Days", "Narayan"], ["Untouchable", "Anand"], ["Ulysses", "Joyce"],
-    ["Dubliners", "Joyce"], ["Mrs Dalloway", "Woolf"], ["To the Lighthouse", "Woolf"], ["The Great Gatsby", "Fitzgerald"],
-    ["The Trial", "Kafka"], ["Frankenstein", "Shelley"], ["Dracula", "Stoker"], ["The Portrait of a Lady", "James"],
-    ["Heart of Darkness", "Conrad"], ["Lord Jim", "Conrad"], ["Howards End", "Forster"], ["A Passage to India", "Forster"]
+    ["War and Peace", "Tolstoy"], ["Crime and Punishment", "Dostoevsky"], ["Dead Souls", "Gogol"], ["Fathers and Sons", "Turgenev"],
+    ["Madame Bovary", "Flaubert"], ["Les Misérables", "Hugo"], ["The Red and the Black", "Stendhal"], ["Don Quixote", "Cervantes"],
+    ["The Home and the World", "Tagore"], ["Ulysses", "Joyce"], ["Dubliners", "Joyce"], ["Mrs Dalloway", "Woolf"],
+    ["The Great Gatsby", "Fitzgerald"], ["Frankenstein", "Shelley"], ["Dracula", "Stoker"], ["The Portrait of a Lady", "James"],
+    ["Heart of Darkness", "Conrad"], ["Lord Jim", "Conrad"]
   ],
   "science": [
-    ["On the Origin of Species", "Darwin"], ["The Descent of Man", "Darwin"], ["Principia", "Newton"], ["Opticks", "Newton"],
-    ["Relativity", "Einstein"], ["The Evolution of Physics", "Einstein, Infeld"], ["Cosmos", "Sagan"], ["Pale Blue Dot", "Sagan"],
-    ["A Brief History of Time", "Hawking"], ["The Selfish Gene", "Dawkins"], ["The Double Helix", "Watson"], ["Silent Spring", "Carson"],
-    ["The Sea Around Us", "Carson"], ["What Is Life?", "Schrödinger"], ["Six Easy Pieces", "Feynman"], ["QED", "Feynman"],
-    ["The Character of Physical Law", "Feynman"], ["Micrographia", "Hooke"], ["Sidereus Nuncius", "Galileo"], ["Dialogue Concerning the Two Chief World Systems", "Galileo"],
-    ["The Elements", "Euclid"], ["Almagest", "Ptolemy"], ["Aryabhatiya", "Aryabhata"], ["Chaos", "Gleick"],
-    ["The First Three Minutes", "Weinberg"], ["The Elegant Universe", "Greene"], ["The Emperor of All Maladies", "Mukherjee"], ["The Gene", "Mukherjee"],
-    ["Gödel, Escher, Bach", "Hofstadter"], ["The Structure of Scientific Revolutions", "Kuhn"], ["A Mathematician’s Apology", "Hardy"], ["The Periodic Table", "Levi"],
-    ["The Insect World", "Fabre"], ["Experimental Researches in Electricity", "Faraday"], ["The Chemical History of a Candle", "Faraday"], ["Wonderful Life", "Gould"],
-    ["The Mismeasure of Man", "Gould"], ["Your Inner Fish", "Shubin"], ["Longitude", "Sobel"], ["The Voyage of the Beagle", "Darwin"]
+    ["On the Origin of Species", "Darwin"], ["The Descent of Man", "Darwin"], ["Opticks", "Newton"], ["Relativity", "Einstein"],
+    ["Micrographia", "Hooke"], ["Sidereus Nuncius", "Galileo"], ["The Insect World", "Fabre"], ["Experimental Researches in Electricity", "Faraday"],
+    ["The Chemical History of a Candle", "Faraday"], ["The Voyage of the Beagle", "Darwin"]
   ],
   "technology": [
-    ["The Art of Computer Programming", "Knuth"], ["The Mythical Man-Month", "Brooks"], ["Code", "Petzold"], ["The C Programming Language", "Kernighan, Ritchie"],
-    ["The Unix Programming Environment", "Kernighan, Pike"], ["Structure and Interpretation of Computer Programs", "Abelson, Sussman"], ["Introduction to Algorithms", "Cormen et al."], ["Design Patterns", "Gamma et al."],
-    ["Refactoring", "Fowler"], ["Clean Code", "Martin"], ["The Pragmatic Programmer", "Hunt, Thomas"], ["Computer Networks", "Tanenbaum"],
-    ["Modern Operating Systems", "Tanenbaum"], ["Compilers", "Aho et al."], ["Artificial Intelligence", "Russell, Norvig"], ["Deep Learning", "Goodfellow et al."],
-    ["Designing Data-Intensive Applications", "Kleppmann"], ["The Design of Everyday Things", "Norman"], ["The Soul of a New Machine", "Kidder"], ["Hackers", "Levy"],
-    ["The Innovators", "Isaacson"], ["Where Wizards Stay Up Late", "Hafner, Lyon"], ["The Idea Factory", "Gertner"], ["The Information", "Gleick"],
-    ["Cybernetics", "Wiener"], ["The Human Use of Human Beings", "Wiener"], ["Computing Machinery and Intelligence", "Turing"], ["The Shape of Things", "Flusser"],
-    ["Programming Pearls", "Bentley"], ["Database System Concepts", "Silberschatz et al."], ["The Art of Electronics", "Horowitz, Hill"], ["Computer Architecture", "Hennessy, Patterson"],
-    ["Weaving the Web", "Berners-Lee"], ["Structures", "Gordon"], ["To Engineer Is Human", "Petroski"], ["The Pencil", "Petroski"],
-    ["Chip War", "Miller"], ["The Dream Machine", "Waldrop"], ["Mindstorms", "Papert"], ["Ideas That Created the Future", "Lewis"]
+    ["On the Economy of Machinery and Manufactures", "Babbage"], ["Passages from the Life of a Philosopher", "Babbage"], ["Experiments with Alternate Currents", "Tesla"], ["The Early History of the Airplane", "O. and W. Wright"],
+    ["Edison: His Life and Inventions", "Dyer, Martin"], ["The History of the Telephone", "Casson"], ["The Ten Books on Architecture", "Vitruvius"], ["How It Works", "Williams"],
+    ["The Growth of the Steam-Engine", "Thurston"], ["Lives of the Engineers", "Smiles"], ["My Life and Work", "Ford"]
   ],
   "history": [
-    ["The Discovery of India", "Nehru"], ["Glimpses of World History", "Nehru"], ["The Histories", "Herodotus"], ["History of the Peloponnesian War", "Thucydides"],
-    ["The Decline and Fall of the Roman Empire", "Gibbon"], ["The Art of War", "Sun Tzu"], ["The Twelve Caesars", "Suetonius"], ["Annals", "Tacitus"],
-    ["The Conquest of Gaul", "Caesar"], ["The Muqaddimah", "Ibn Khaldun"], ["The Wonder That Was India", "Basham"], ["Early India", "Thapar"],
-    ["A History of Ancient and Early Medieval India", "Singh"], ["India After Gandhi", "Guha"], ["The Argumentative Indian", "Sen"], ["Freedom at Midnight", "Collins, Lapierre"],
-    ["Akbarnama", "Abu’l-Fazl"], ["Rajatarangini", "Kalhana"], ["Indica", "Megasthenes"], ["Guns, Germs, and Steel", "Diamond"],
-    ["Sapiens", "Harari"], ["The Silk Roads", "Frankopan"], ["SPQR", "Beard"], ["The Guns of August", "Tuchman"],
-    ["A Distant Mirror", "Tuchman"], ["Postwar", "Judt"], ["The Age of Revolution", "Hobsbawm"], ["The Age of Extremes", "Hobsbawm"],
-    ["The Second World War", "Beevor"], ["Stalingrad", "Beevor"], ["A People’s History of the United States", "Zinn"], ["The Fall of Constantinople", "Runciman"],
-    ["The Civilization of the Renaissance in Italy", "Burckhardt"], ["The French Revolution", "Carlyle"], ["The Mughal World", "Eraly"], ["The Last Mughal", "Dalrymple"],
-    ["The Anarchy", "Dalrymple"], ["Orientalism", "Said"], ["The Cheese and the Worms", "Ginzburg"], ["The Mediterranean", "Braudel"]
+    ["The Histories", "Herodotus"], ["History of the Peloponnesian War", "Thucydides"], ["The Art of War", "Sun Tzu"], ["The Twelve Caesars", "Suetonius"],
+    ["The Conquest of Gaul", "Caesar"], ["The Civilization of the Renaissance in Italy", "Burckhardt"], ["The French Revolution", "Carlyle"]
   ],
   "philosophy": [
     ["Meditations", "Marcus Aurelius"], ["Walden", "Thoreau"], ["The Republic", "Plato"], ["Symposium", "Plato"],
-    ["Nicomachean Ethics", "Aristotle"], ["Politics", "Aristotle"], ["Letters from a Stoic", "Seneca"], ["Discourses", "Epictetus"],
-    ["Tao Te Ching", "Laozi"], ["The Analects", "Confucius"], ["The Upanishads", "Easwaran, tr."], ["The Bhagavad Gita", "Radhakrishnan, tr."],
-    ["Indian Philosophy", "Radhakrishnan"], ["Arthashastra", "Kautilya"], ["The Life Divine", "Aurobindo"], ["Confessions", "Augustine"],
-    ["The Consolation of Philosophy", "Boethius"], ["Essays", "Montaigne"], ["Discourse on Method", "Descartes"], ["Ethics", "Spinoza"],
-    ["Leviathan", "Hobbes"], ["Two Treatises of Government", "Locke"], ["A Treatise of Human Nature", "Hume"], ["Critique of Pure Reason", "Kant"],
-    ["The Social Contract", "Rousseau"], ["Candide", "Voltaire"], ["On Liberty", "Mill"], ["Phenomenology of Spirit", "Hegel"],
-    ["Either/Or", "Kierkegaard"], ["Beyond Good and Evil", "Nietzsche"], ["Thus Spoke Zarathustra", "Nietzsche"], ["Being and Time", "Heidegger"],
-    ["Being and Nothingness", "Sartre"], ["The Myth of Sisyphus", "Camus"], ["The Second Sex", "de Beauvoir"], ["The Human Condition", "Arendt"],
-    ["Philosophical Investigations", "Wittgenstein"], ["The Problems of Philosophy", "Russell"], ["A Theory of Justice", "Rawls"], ["Pragmatism", "W. James"]
+    ["Nicomachean Ethics", "Aristotle"], ["Politics", "Aristotle"], ["Discourses", "Epictetus"], ["Tao Te Ching", "Laozi"],
+    ["The Analects", "Confucius"], ["Confessions", "Augustine"], ["The Consolation of Philosophy", "Boethius"], ["Essays", "Montaigne"],
+    ["Discourse on Method", "Descartes"], ["Ethics", "Spinoza"], ["Leviathan", "Hobbes"], ["A Treatise of Human Nature", "Hume"],
+    ["Critique of Pure Reason", "Kant"], ["The Social Contract", "Rousseau"], ["Candide", "Voltaire"], ["On Liberty", "Mill"],
+    ["Beyond Good and Evil", "Nietzsche"], ["Thus Spoke Zarathustra", "Nietzsche"], ["Pragmatism", "W. James"]
   ],
   "business": [
-    ["The Prince", "Machiavelli"], ["The Wealth of Nations", "Smith"], ["The Effective Executive", "Drucker"], ["The Practice of Management", "Drucker"],
-    ["Innovation and Entrepreneurship", "Drucker"], ["Competitive Strategy", "Porter"], ["The Intelligent Investor", "Graham"], ["Security Analysis", "Graham, Dodd"],
-    ["Good to Great", "Collins"], ["Built to Last", "Collins, Porras"], ["The Innovator’s Dilemma", "Christensen"], ["Thinking, Fast and Slow", "Kahneman"],
-    ["Influence", "Cialdini"], ["High Output Management", "Grove"], ["Only the Paranoid Survive", "Grove"], ["My Years with General Motors", "Sloan"],
-    ["The Goal", "Goldratt"], ["Out of the Crisis", "Deming"], ["Toyota Production System", "Ohno"], ["The Machine That Changed the World", "Womack et al."],
-    ["Principles of Scientific Management", "Taylor"], ["The Lean Startup", "Ries"], ["Zero to One", "Thiel"], ["Crossing the Chasm", "Moore"],
-    ["Blue Ocean Strategy", "Kim, Mauborgne"], ["The Fortune at the Bottom of the Pyramid", "Prahalad"], ["Getting to Yes", "Fisher, Ury"], ["The Personal MBA", "Kaufman"],
-    ["Barbarians at the Gate", "Burrough, Helyar"], ["Liar’s Poker", "Lewis"], ["The Big Short", "Lewis"], ["Against the Gods", "Bernstein"],
-    ["Manias, Panics, and Crashes", "Kindleberger"], ["Capital", "Marx"], ["The General Theory", "Keynes"], ["Reengineering the Corporation", "Hammer, Champy"],
-    ["Business Adventures", "Brooks"], ["Ogilvy on Advertising", "Ogilvy"], ["Creativity, Inc.", "Catmull"], ["The Fifth Discipline", "Senge"]
+    ["The Prince", "Machiavelli"], ["The Wealth of Nations", "Smith"], ["Principles of Scientific Management", "Taylor"]
   ],
   "biography": [
-    ["The Story of My Experiments with Truth", "Gandhi"], ["Autobiography", "Franklin"], ["Wings of Fire", "Kalam"], ["An Autobiography", "Nehru"],
-    ["Long Walk to Freedom", "Mandela"], ["The Diary of a Young Girl", "Frank"], ["The Life of Samuel Johnson", "Boswell"], ["Parallel Lives", "Plutarch"],
-    ["Narrative of the Life", "Douglass"], ["Up from Slavery", "Washington"], ["The Story of My Life", "Keller"], ["Autobiography of a Yogi", "Yogananda"],
-    ["Steve Jobs", "Isaacson"], ["Einstein", "Isaacson"], ["Leonardo da Vinci", "Isaacson"], ["Alexander Hamilton", "Chernow"],
-    ["Washington", "Chernow"], ["Titan", "Chernow"], ["Churchill", "Jenkins"], ["Team of Rivals", "Goodwin"],
-    ["John Adams", "McCullough"], ["Truman", "McCullough"], ["The Power Broker", "Caro"], ["Napoleon", "Roberts"],
-    ["Catherine the Great", "Massie"], ["Cleopatra", "Schiff"], ["Alexander of Macedon", "Green"], ["The Man Who Knew Infinity", "Kanigel"],
-    ["A Beautiful Mind", "Nasar"], ["Alan Turing: The Enigma", "Hodges"], ["American Prometheus", "Bird, Sherwin"], ["Madame Curie", "E. Curie"],
-    ["Surely You’re Joking, Mr. Feynman!", "Feynman"], ["I Know Why the Caged Bird Sings", "Angelou"], ["Out of Africa", "Dinesen"], ["Black Boy", "Wright"],
-    ["Speak, Memory", "Nabokov"], ["Personal History", "Graham"], ["Gandhi Before India", "Guha"], ["Eminent Victorians", "Strachey"]
+    ["Autobiography", "Franklin"], ["The Life of Samuel Johnson", "Boswell"], ["Parallel Lives", "Plutarch"], ["Narrative of the Life", "Douglass"],
+    ["Up from Slavery", "Washington"], ["Autobiography of a Yogi", "Yogananda"], ["Eminent Victorians", "Strachey"]
   ],
   "mystery": [
     ["A Study in Scarlet", "Conan Doyle"], ["The Sign of the Four", "Conan Doyle"], ["The Hound of the Baskervilles", "Conan Doyle"], ["The Valley of Fear", "Conan Doyle"],
-    ["The Moonstone", "Collins"], ["The Woman in White", "Collins"], ["The Murders in the Rue Morgue", "Poe"], ["Murder on the Orient Express", "Christie"],
-    ["The Murder of Roger Ackroyd", "Christie"], ["And Then There Were None", "Christie"], ["Death on the Nile", "Christie"], ["The ABC Murders", "Christie"],
-    ["The Mysterious Affair at Styles", "Christie"], ["The Big Sleep", "Chandler"], ["Farewell, My Lovely", "Chandler"], ["The Long Goodbye", "Chandler"],
-    ["The Maltese Falcon", "Hammett"], ["The Thin Man", "Hammett"], ["Whose Body?", "Sayers"], ["Gaudy Night", "Sayers"],
-    ["The Nine Tailors", "Sayers"], ["The Innocence of Father Brown", "Chesterton"], ["Trent’s Last Case", "Bentley"], ["The Mystery of the Yellow Room", "Leroux"],
-    ["The Lodger", "Belloc Lowndes"], ["Rebecca", "du Maurier"], ["The Daughter of Time", "Tey"], ["The Franchise Affair", "Tey"],
-    ["Brat Farrar", "Tey"], ["The Name of the Rose", "Eco"], ["The Thirty-Nine Steps", "Buchan"], ["Maigret Sets a Trap", "Simenon"],
-    ["The Yellow Dog", "Simenon"], ["The Adventures of Feluda", "Ray"], ["Byomkesh Bakshi", "Bandyopadhyay"], ["The Talented Mr. Ripley", "Highsmith"],
-    ["Strangers on a Train", "Highsmith"], ["The Beast Must Die", "Blake"], ["The Mystery of Edwin Drood", "Dickens"], ["Bleeding Hearts", "Rankin"]
+    ["The Moonstone", "Collins"], ["The Woman in White", "Collins"], ["The Maltese Falcon", "Hammett"], ["Whose Body?", "Sayers"],
+    ["The Innocence of Father Brown", "Chesterton"], ["Trent’s Last Case", "Bentley"], ["The Mystery of the Yellow Room", "Leroux"], ["The Lodger", "Belloc Lowndes"],
+    ["The Thirty-Nine Steps", "Buchan"], ["The Mystery of Edwin Drood", "Dickens"]
   ]
 }

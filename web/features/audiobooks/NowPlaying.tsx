@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { CallSpread } from "@/features/assistant/CallPanel";
 import type { Note, Turn } from "@/features/assistant/engine";
 import { useCall } from "@/features/assistant/useCall";
+import type { LanguageCode } from "@/lib/languages";
 import { cn } from "@/lib/utils";
 
 import { NOTES } from "../library3d/SceneManager/notes";
@@ -14,6 +15,7 @@ import { useCountdown } from "./hooks";
 import type { Audiobook } from "./catalogue";
 import type { Listening, Narrator, Trouble } from "./narrator";
 import { Range } from "./Range";
+import { placeOf } from "./recordings";
 import { Segments } from "./Segments";
 import { MAIN, ROUND, TEXT } from "./styles";
 import { clock } from "./timeline";
@@ -39,11 +41,18 @@ function Prompt({ children, actions }: { children: ReactNode; actions: ReactNode
   );
 }
 
+/** Who reads: LibriVox's volunteers the whole book, or Sarvam a page at a time. */
+export type Voice = "people" | "sarvam";
+
 type Props = {
   book: Audiobook;
   narrator: Narrator;
   view: Listening;
-  lang: string;
+  lang: LanguageCode;
+  voice: Voice;
+  onVoice: (voice: Voice) => void;
+  /** a page, or a part of the recording; null is where they left it */
+  onOpen: (to: number | null) => void;
   rate: number;
   volume: number;
   onRate: (rate: number) => void;
@@ -51,24 +60,29 @@ type Props = {
   /** a question in between: the book is paused, and Smriti is there */
   asking: boolean;
   onAsking: (asking: boolean) => void;
+  /** the question is over, and the book goes on */
+  onResume: () => void;
   /** to the audiobook before or after this one; null when there is only this one */
   onBook: ((way: 1 | -1) => void) | null;
 };
 
 /** The player. It reads one page and asks before the next, and Smriti can be asked about the book in between. */
-export function NowPlaying({ book, narrator, view, lang, rate, volume, onRate, onVolume, asking, onAsking, onBook }: Props) {
+export function NowPlaying({ book, narrator, view, lang, voice, onVoice, onOpen, rate, volume, onRate, onVolume, asking, onAsking, onResume, onBook }: Props) {
   const { status, page, at, total } = view;
   const [scrub, setScrub] = useState<number | null>(null);
   const [leaf, setLeaf] = useState<number | null>(null);
   const [stopped, setStopped] = useState<number | null>(null); // the page after which they chose not to go on
-  const go = (to: number) => void narrator.open(book.id, to, lang);
+  const go = (to: number) => onOpen(to);
+  const people = voice === "people";
+  const parts = page ? page.part !== undefined : people; // another language, chosen while asking, only counts afterwards
+  const [unit, Unit] = parts ? ["part", "Part"] : ["page", "Page"];
 
   // ---- a question in between
   const [notice, setNotice] = useState<Note | null>(null);
   const [answered, setAnswered] = useState(false); // the last thing said was an answer, and nobody chose to talk on
   const call = useCall({
     bookId: String(book.id),
-    atPage: page?.page_no ?? null,
+    atPage: parts ? null : (page?.page_no ?? null), // a part says nothing about our pages
     listening: true,
     onNote: setNotice,
     onTurn: (turn: Turn) => {
@@ -78,8 +92,7 @@ export function NowPlaying({ book, narrator, view, lang, rate, volume, onRate, o
     },
   });
   const leaving = useRef(false);
-  const { engine, setLang } = call;
-  useEffect(() => setLang(lang), [lang, setLang]);
+  const { engine } = call;
 
   const ask = () => {
     narrator.pause();
@@ -93,7 +106,7 @@ export function NowPlaying({ book, narrator, view, lang, rate, volume, onRate, o
     engine.end();
     onAsking(false);
     setAnswered(false);
-    narrator.resume();
+    onResume();
   };
   const backNow = useRef(back);
   useEffect(() => {
@@ -111,14 +124,14 @@ export function NowPlaying({ book, narrator, view, lang, rate, volume, onRate, o
   const next = page?.next ?? null;
   const nextIn = useCountdown(over && next !== null && page.next_saved && stopped !== page.page_no, NEXT_IN, () => next && go(next));
 
-  const toggle = () => (status === "idle" ? go(book.page ?? 0) : status === "playing" || status === "loading" ? narrator.pause() : narrator.play());
+  const toggle = () => (status === "idle" ? onOpen(null) : status === "playing" || status === "loading" ? narrator.pause() : narrator.play());
   const keys = useRef({ toggle, asking });
   useEffect(() => {
     keys.current = { toggle, asking };
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && keys.current.asking) {
+      if (e.key === "Escape" && keys.current.asking && !(e.target instanceof Element && e.target.closest("[role=menu]"))) {
         e.preventDefault(); // back to the book, not out of the chair
         return backNow.current();
       }
@@ -137,7 +150,9 @@ export function NowPlaying({ book, narrator, view, lang, rate, volume, onRate, o
     narrator.seek(scrub);
     setScrub(null);
   };
-  const here = page?.page_no ?? book.page ?? book.begins;
+  const [left] = useState(() => placeOf(book.id).part);
+  const here = page?.page_no ?? (people ? left : (book.page ?? book.begins));
+  const count = people ? page?.n_pages : book.pages;
   const trouble = status === "trouble" && view.trouble ? TROUBLES[view.trouble] : null;
 
   if (asking)
@@ -155,7 +170,7 @@ export function NowPlaying({ book, narrator, view, lang, rate, volume, onRate, o
           )}
         </div>
         <p role={notice ? "alert" : undefined} className="text-center text-xs text-muted-foreground">
-          {notice ? [NOTES[notice].label, NOTES[notice].detail].filter(Boolean).join(", ") : `${book.title} is paused at ${clock(at)} on page ${here}`}
+          {notice ? [NOTES[notice].label, NOTES[notice].detail].filter(Boolean).join(", ") : `${book.title} is paused at ${clock(at)} on ${unit} ${here}`}
         </p>
       </CallSpread>
     );
@@ -169,21 +184,37 @@ export function NowPlaying({ book, narrator, view, lang, rate, volume, onRate, o
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">
               <Levels playing={status === "playing"} />
-              <span role="status">{status === "loading" ? "One moment" : status === "playing" ? "Now playing" : status === "idle" ? "Ready to play" : "Paused"}</span>
+              <span role="status">{status === "loading" ? (people ? "Fetching the recording" : "One moment") : status === "playing" ? "Now playing" : status === "idle" ? "Ready to play" : "Paused"}</span>
             </p>
             <h2 title={book.title} className="mt-[min(0.75rem,1.6cqh)] line-clamp-2 text-[clamp(1.25rem,5.6cqh,2.25rem)] leading-[1.08] font-semibold tracking-[-0.03em]">
               {book.title}
             </h2>
             <p className="mt-1 truncate text-sm text-muted-foreground">{book.author}</p>
             <p className="mt-[min(0.75rem,1.6cqh)] font-mono text-[0.6875rem] text-muted-foreground tabular-nums">
-              <span className="@max-xl:hidden">{book.genre} · </span>page {here} of {book.pages}
+              <span className="@max-xl:hidden">{book.genre} · </span>
+              {unit} {here}
+              {count && ` of ${count}`}
             </p>
+            {people && <p title={page?.part} className="mt-1 truncate text-xs text-muted-foreground">{page?.part ? `${page.part} · ` : ""}LibriVox volunteers</p>}
+            {book.recorded && lang === "en-IN" && (
+              <Segments
+                label="Read by"
+                options={[
+                  { value: "people" as Voice, label: "Full recording", name: "The whole book, read by LibriVox volunteers" },
+                  { value: "sarvam" as Voice, label: "Sarvam", name: "Sarvam AI, a page at a time" },
+                ]}
+                value={voice}
+                onChange={onVoice}
+                className="mt-[min(0.75rem,1.6cqh)]"
+                button="h-7 px-2.5 text-xs"
+              />
+            )}
           </div>
         </div>
 
         <div>
           <Range
-            aria-label="Place on this page"
+            aria-label={`Place on this ${unit}`}
             aria-valuetext={`${clock(now)} of ${clock(total)}`}
             value={now}
             max={Math.max(total, 1)}
@@ -235,7 +266,7 @@ export function NowPlaying({ book, narrator, view, lang, rate, volume, onRate, o
             {trouble.say}
           </Prompt>
         ) : over && next === null ? (
-          <Prompt actions={null}>That was the last page of {book.title}.</Prompt>
+          <Prompt actions={null}>That was the last {unit} of {book.title}.</Prompt>
         ) : over && stopped !== page.page_no ? (
           <Prompt
             actions={
@@ -249,30 +280,30 @@ export function NowPlaying({ book, narrator, view, lang, rate, volume, onRate, o
               </>
             }
           >
-            Page {page.page_no} is finished. {nextIn === null ? `Go on to page ${next}?` : `Page ${next} starts in ${nextIn}.`}
+            {Unit} {page.page_no} is finished. {nextIn === null ? `Go on to ${unit} ${next}?` : `${Unit} ${next} starts in ${nextIn}.`}
           </Prompt>
         ) : (
           <div className="flex items-center gap-2">
-            <button type="button" disabled={!page?.prev} aria-label="Previous page" title="Previous page" onClick={() => page?.prev && go(page.prev)} className={ROUND}>
+            <button type="button" disabled={!page?.prev} aria-label={`Previous ${unit}`} title={`Previous ${unit}`} onClick={() => page?.prev && go(page.prev)} className={ROUND}>
               <ChevronLeft aria-hidden className="size-4.5" />
             </button>
             <span aria-hidden className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              Page {leaf ?? here}
+              {Unit} {leaf ?? here}
             </span>
             <Range
-              aria-label="Page of the book"
+              aria-label={people ? "Part of the recording" : "Page of the book"}
               value={leaf ?? here}
-              min={book.begins}
-              max={book.pages}
+              min={people ? 1 : book.begins}
+              max={count ?? here}
               onChange={(e) => setLeaf(Number(e.target.value))}
               onPointerUp={() => leaf !== null && (go(leaf), setLeaf(null))}
               onKeyUp={(e) => e.key === "Enter" && leaf !== null && (go(leaf), setLeaf(null))}
               onBlur={() => setLeaf(null)}
             />
             <span aria-hidden className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {book.pages}
+              {count ?? "–"}
             </span>
-            <button type="button" disabled={!next} aria-label="Next page" title="Next page" onClick={() => next && go(next)} className={ROUND}>
+            <button type="button" disabled={!next} aria-label={`Next ${unit}`} title={`Next ${unit}`} onClick={() => next && go(next)} className={ROUND}>
               <ChevronRight aria-hidden className="size-4.5" />
             </button>
           </div>

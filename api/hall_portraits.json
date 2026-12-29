@@ -1,0 +1,10 @@
+[
+  { "id": "fiction", "name": "J. R. R. Tolkien", "about": "English writer and scholar of old languages (1892 to 1973), who invented Middle-earth, with its peoples and their languages. None of his books is in this library. The photograph shows him as a young army officer in 1916.", "x": -6.975, "z": -3.325, "turn": 90, "scale": 1 },
+  { "id": "science", "name": "Albert Einstein", "about": "German-born physicist (1879 to 1955), who gave the theories of special and general relativity and won the 1921 Nobel Prize in Physics for explaining the photoelectric effect.", "x": 9.375, "z": -3.325, "turn": -90, "scale": 1 },
+  { "id": "technology", "name": "Nikola Tesla", "about": "Serbian-American inventor (1856 to 1943), known for the alternating current motor and power system, and for early work in radio.", "x": -6.975, "z": -7.195, "turn": 90, "scale": 1 },
+  { "id": "history", "name": "Sun Tzu", "about": "Chinese general and strategist, traditionally placed around the fifth century BC, to whom The Art of War is credited. No true likeness exists: the picture is of a modern statue.", "x": 9.375, "z": -7.195, "turn": -90, "scale": 1 },
+  { "id": "philosophy", "name": "Marcus Aurelius", "about": "Roman emperor (121 to 180) and Stoic, whose private notes are the book Meditations. The picture is of an ancient marble head.", "x": -6.69, "z": -12.975, "turn": 0, "scale": 0.88 },
+  { "id": "business", "name": "Steve Jobs", "about": "American co-founder of Apple (1955 to 2011), who led the Macintosh, the iPod and the iPhone, and also built up Pixar.", "x": -4.13, "z": -12.975, "turn": 0, "scale": 0.88 },
+  { "id": "biography", "name": "Leonardo da Vinci", "about": "Italian painter, engineer and student of nature (1452 to 1519), who painted the Mona Lisa and The Last Supper. The drawing is thought to be his own portrait.", "x": 4.13, "z": -12.975, "turn": 0, "scale": 0.88 },
+  { "id": "mystery", "name": "Howard Hughes", "about": "American aviator, film producer and industrialist (1905 to 1976), who set air speed records and spent his last years as a famous recluse.", "x": 9.375, "z": -9.775, "turn": -90, "scale": 1 }
+]

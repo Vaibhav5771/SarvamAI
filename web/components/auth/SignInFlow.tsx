@@ -21,7 +21,7 @@ import {
   TextLink,
   friendly,
 } from "./fields";
-import { AFTER_AUTH_PATH, useAfterAuth } from "./useAfterAuth";
+import { useAfterAuth } from "./useAfterAuth";
 
 type StepName = "form" | "trust" | "forgot" | "reset" | "oauth" | "done";
 
@@ -127,7 +127,8 @@ export function SignInFlow({ card, ref, onEmail, onBack }: Props) {
     go("oauth");
     const { error } = await signIn.sso({
       strategy: "oauth_google",
-      redirectUrl: AFTER_AUTH_PATH,
+      // Both ways lead there: that page hands over the card and walks them in.
+      redirectUrl: "/sso-callback",
       redirectCallbackUrl: "/sso-callback",
     });
     if (error) {

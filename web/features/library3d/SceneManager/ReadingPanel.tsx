@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChevronLeft, ChevronRight, Heart, History } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Headphones, Heart, History } from "lucide-react";
 import { useState } from "react";
 
 import type { Citation } from "@/components/answer/AnswerCard";
@@ -34,11 +34,13 @@ type Props = {
   onStep: (way: 1 | -1) => void;
   onMark: (marks: Marks) => void;
   onClose: () => void;
+  /** only for a book that can be heard: takes it to the tablets, at this page */
+  onHear?: () => void;
 };
 
 /** Smriti, beside the book in the reader's hands. On a narrow screen she waits in a bar under it.
     The call belongs to this component: it ends when the book goes back, and there is never a second microphone. */
-export function ReadingPanel({ bookId, atPage, onQuotes, onJump, marks, failed, back, on, onStep, onMark, onClose }: Props) {
+export function ReadingPanel({ bookId, atPage, onQuotes, onJump, marks, failed, back, on, onStep, onMark, onClose, onHear }: Props) {
   const fits = usePanelFits();
   const [shown, setShown] = useState<{ citations: Citation[]; active: number }>({ citations: [], active: 0 });
   const [activity, setActivity] = useState(0);
@@ -95,6 +97,17 @@ export function ReadingPanel({ bookId, atPage, onQuotes, onJump, marks, failed, 
       </button>
     </div>
   );
+  // Smriti answers here; to be read to, they go to the tablets.
+  const hear = onHear && (
+    <button
+      type="button"
+      onClick={onHear}
+      className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2.5 rounded-full border border-border bg-background/60 px-5 text-sm backdrop-blur-sm transition-colors duration-[var(--duration-fast)] outline-none hover:border-input hover:bg-background/85 focus-visible:ring-2 focus-visible:ring-ring lg:w-full"
+    >
+      <Headphones aria-hidden className="size-4 shrink-0" />
+      Listen as audiobook instead
+    </button>
+  );
   const trouble = failed && (
     <p role="alert" className="rounded-xl bg-background/70 px-3 py-2 text-center text-xs">
       {failed}
@@ -108,6 +121,7 @@ export function ReadingPanel({ bookId, atPage, onQuotes, onJump, marks, failed, 
           {/* The account button of the hall stands at the right end of this row. */}
           <div className="flex h-16 shrink-0 items-center pr-18 pl-3">{tools}</div>
           {trouble}
+          {hear && <div className="grid shrink-0 px-4 pb-2">{hear}</div>}
           <div className="min-h-0 flex-1">
             <CallPanel view={view} {...quotes} />
           </div>
@@ -115,6 +129,7 @@ export function ReadingPanel({ bookId, atPage, onQuotes, onJump, marks, failed, 
       ) : (
         <div className="pointer-events-auto mb-24 flex flex-col items-center gap-2 select-text">
           {trouble}
+          {hear}
           <div className="rounded-full bg-background/60 px-1 backdrop-blur-sm">{tools}</div>
           <CallBar view={view} onOpen={() => setWordsOpen(true)} />
           <Sheet side="bottom" title="Smriti" open={wordsOpen} onOpenChange={setWordsOpen}>

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { frontPages, markOf, printedAt, textPages, withMarks, wordsOf } from "./bookPages.ts";
+import { frontPages, markOf, printedAt, startsAt, textPages, withMarks, wordsOf } from "./bookPages.ts";
 import { letters, paginate, setLines, wrap } from "./typeset.ts";
 
 const measure = (t) => [...t].length * 10; // every letter 10 wide
@@ -92,6 +92,15 @@ test("only the pages with a quote are printed again", () => {
   const changed = lit.filter((p, i) => p !== pages[i]);
   assert.ok(changed.length >= 1 && changed.length <= 2);
   assert.equal(withMarks(pages, []), pages);
+});
+
+test("a book opens where it begins, after its contents", () => {
+  const stored = Array.from({ length: 9 }, (_, i) => ({ page_no: i + 1, text: "word ".repeat(300) }));
+  const pages = [...frontPages({ title: "T" }, 400, measure), ...textPages({}, stored, false, 400, measure)];
+  assert.equal(startsAt(pages, 1), printedAt(pages, 0));
+  const at = startsAt(pages, 4);
+  assert.ok(pages[at].lines.some((l) => l.no === 4) && !pages[at - 1].lines.some((l) => l.no === 4), "the first printed page with any of it");
+  assert.equal(startsAt(pages, 99), printedAt(pages, 0), "not here yet: the first page");
 });
 
 test("a bookmark leads back to the same page, time after time", () => {

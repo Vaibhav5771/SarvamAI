@@ -319,8 +319,8 @@ def test_a_book_taken_out_of_the_library_leaves_nothing(desk, tmp_path):
     book_id = kept(desk)
     clip = tmp_path / "clip.wav"
     clip.write_bytes(b"x")
-    text = narr_text(desk, book_id)
-    desk.conn.execute("INSERT INTO audio VALUES (?, ?, 'v', 'en-IN', ?, '')", (uploads.speech._audio_hash(text, uploads.narration.VOICES["en-IN"], "en-IN"), text, str(clip)))
+    text = narr_text(desk, book_id)  # read out by a narrator who is no longer here
+    desk.conn.execute("INSERT INTO audio VALUES (?, ?, 'v', 'en-IN', ?, '')", (uploads.speech._audio_hash(text, "shubh_en_audiobook", "en-IN"), text, str(clip)))
     desk.conn.execute("INSERT INTO turns (user_id, book_id, question, answer, grounding, ts) VALUES ('u1', ?, 'q', 'a', 'from_book', '')", (book_id,))
     desk.conn.execute("INSERT INTO reading_progress VALUES ('u1', ?, 1, 1, '')", (book_id,))
     desk.conn.commit()
